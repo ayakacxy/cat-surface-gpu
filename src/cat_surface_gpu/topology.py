@@ -1,4 +1,4 @@
-"从三角形构建 CAT 球面算法复用的拓扑表。"
+"Build reusable topology tables from triangles for CAT spherical algorithms."
 
 from __future__ import annotations
 
@@ -10,7 +10,7 @@ from numba import njit
 
 @dataclass(frozen=True)
 class SurfaceTopology:
-    "保存邻点环、入射面和无相邻顶点的颜色分组。"
+    "Store neighbor rings, incident faces, and independent-set vertex color groups."
 
     neighbours: np.ndarray
     neighbour_mask: np.ndarray
@@ -20,7 +20,7 @@ class SurfaceTopology:
 
     @property
     def degree(self) -> np.ndarray:
-        "返回每个顶点的邻点数。"
+        "Return the neighbor count for each vertex."
 
         return self.neighbour_mask.sum(axis=1, dtype=np.int32)
 
@@ -28,7 +28,7 @@ class SurfaceTopology:
 def _cyclic_neighbours(
     faces: np.ndarray, incident: list[list[int]], vertex: int
 ) -> list[int]:
-    "利用入射三角形在局部邻点图中恢复闭合环。"
+    "Recover closed neighbor rings in the local neighborhood graph from incident triangles."
 
     graph: dict[int, set[int]] = {}
     for face_index in incident[vertex]:
@@ -65,7 +65,7 @@ def _cyclic_neighbours(
 
 
 def _color_groups(neighbours: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray, ...]:
-    "贪心构建顶点独立集，供单次 CUDA 原地更新安全并行。"
+    "Greedily build vertex independent sets for safe parallel CUDA in-place updates."
 
     colors = _greedy_colors_numba(neighbours, mask)
     return tuple(
@@ -76,7 +76,7 @@ def _color_groups(neighbours: np.ndarray, mask: np.ndarray) -> tuple[np.ndarray,
 
 @njit(cache=True, nogil=True)
 def _greedy_colors_numba(neighbours: np.ndarray, mask: np.ndarray) -> np.ndarray:
-    "以稳定的顶点顺序执行独立集着色。"
+    "Run independent-set coloring in a deterministic vertex order."
 
     count, width = neighbours.shape
     colors = np.full(count, -1, dtype=np.int32)
@@ -107,7 +107,7 @@ def _build_cyclic_neighbours_numba(
     output_width: int,
     adjacency_width: int,
 ) -> tuple[np.ndarray, np.ndarray, bool]:
-    "用定宽表重建闭合三角网格的稳定邻点环。"
+    "Reconstruct deterministic neighbor rings of a closed triangle mesh using fixed-width tables."
 
     count = incident_faces.shape[0]
     neighbours = np.zeros((count, output_width), dtype=np.int32)
@@ -239,7 +239,7 @@ def build_surface_topology(
     faces: np.ndarray,
     n_vertices: int | None = None,
 ) -> SurfaceTopology:
-    "验证闭合三角网格并生成稳定的稠密拓扑表。"
+    "Validate a closed triangle mesh and generate deterministic dense topology tables."
 
     triangles = np.ascontiguousarray(faces, dtype=np.int64)
     if triangles.ndim != 2 or triangles.shape[1] != 3:
@@ -257,8 +257,8 @@ def build_surface_topology(
     ):
         raise ValueError("Mesh contains degenerate triangle indices")
 
-    # 优先使用稳定 CSR 关联表与 Numba 邻环遍历；无效或非闭合网格
-    # 交由原 Python 校验路径处理，以保留详细错误信息。
+    # Prefer deterministic CSR incidence tables and Numba ring traversal; delegate invalid
+    # or non-closed meshes to the Python validation path to preserve detailed error messages.
     flat_vertices = np.ascontiguousarray(triangles.ravel(), dtype=np.int32)
     flat_faces = np.repeat(np.arange(triangles.shape[0], dtype=np.int32), 3)
     order = np.argsort(flat_vertices, kind="stable")

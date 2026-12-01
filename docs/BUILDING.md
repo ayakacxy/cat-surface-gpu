@@ -11,7 +11,7 @@ Prebuilt wheels and source archives are published on the [Releases page](https:/
 Download the wheel from Releases and install it into your Python environment:
 
 ```bash
-python -m pip install ./cat_surface_gpu-0.3.0-py3-none-any.whl
+python -m pip install ./cat_surface_gpu-0.4.0-py3-none-any.whl
 ```
 
 The base wheel includes CPU support. For GPU acceleration, also install `cupy-cuda12x>=13` (NVIDIA CUDA 12) or `mlx>=0.31` (Apple Silicon Metal); see [Installation](../README.md#install) for details.
@@ -67,7 +67,7 @@ These commands work identically across Linux, macOS, and Windows:
 
 ```bash
 python -m build --outdir .work/build/dist
-python scripts/verify_release.py --wheel .work/build/dist/cat_surface_gpu-0.3.0-py3-none-any.whl
+python scripts/verify_release.py --wheel .work/build/dist/cat_surface_gpu-0.4.0-py3-none-any.whl
 ```
 
 `python -m build` produces a platform-independent `py3-none-any` wheel and a source archive (including tests, tools, docs, and license notices). Platform-specific native libraries are provided by NumPy, Numba, CuPy, and MLX.
@@ -75,7 +75,7 @@ python scripts/verify_release.py --wheel .work/build/dist/cat_surface_gpu-0.3.0-
 To verify the installed CLI entry points:
 
 ```bash
-python -m pip install --force-reinstall --no-deps .work/build/dist/cat_surface_gpu-0.3.0-py3-none-any.whl
+python -m pip install --force-reinstall --no-deps .work/build/dist/cat_surface_gpu-0.4.0-py3-none-any.whl
 cat-surf2sphere-gpu --help
 cat-surfwarp-gpu --help
 ```
@@ -105,10 +105,10 @@ The script verifies the upstream archive hash and assembles:
 
 | Asset | Contents |
 | --- | --- |
-| `cat_surface_gpu-0.3.0-py3-none-any.whl` | Installable Python wheel |
-| `cat_surface_gpu-0.3.0.tar.gz` | Project source distribution |
+| `cat_surface_gpu-0.4.0-py3-none-any.whl` | Installable Python wheel |
+| `cat_surface_gpu-0.4.0.tar.gz` | Project source distribution |
 | `CAT-Surface-<commit>.tar.gz` | Pinned upstream CAT-Surface source archive |
-| `cat-surface-gpu-0.3.0.cdx.json` | CycloneDX SBOM / dependency inventory |
+| `cat-surface-gpu-0.4.0.cdx.json` | CycloneDX SBOM / dependency inventory |
 | `SHA256SUMS` | SHA-256 checksums for all four assets above |
 
 The upstream source archive is distributed alongside releases for source access and GPL attribution; see [Third-party notices](../THIRD_PARTY_NOTICES.md).

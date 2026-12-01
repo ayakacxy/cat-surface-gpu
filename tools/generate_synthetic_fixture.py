@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""生成可复现、不含解剖数据的 GIFTI 网格，用于基本运行检查。"""
+"""Generate reproducible synthetic GIFTI meshes without anatomical data for smoke tests."""
 
 # SPDX-License-Identifier: GPL-3.0-or-later
 
@@ -14,7 +14,7 @@ from nibabel.gifti import GiftiDataArray, GiftiImage
 
 
 def _icosahedron() -> tuple[np.ndarray, np.ndarray]:
-    """返回三角形方向一致的单位二十面体。"""
+    """Return a unit icosahedron with consistently oriented triangles."""
 
     phi = (1.0 + np.sqrt(5.0)) / 2.0
     vertices = np.asarray(
@@ -66,7 +66,7 @@ def _icosahedron() -> tuple[np.ndarray, np.ndarray]:
 def _subdivide(
     vertices: np.ndarray, faces: np.ndarray
 ) -> tuple[np.ndarray, np.ndarray]:
-    """细分每个三角形，并将新增顶点投影到单位球面。"""
+    """Subdivide each triangle and project new vertices onto the unit sphere."""
 
     points = [point.copy() for point in vertices]
     midpoint_cache: dict[tuple[int, int], int] = {}
@@ -99,7 +99,7 @@ def _subdivide(
 
 
 def create_icosphere(subdivisions: int) -> tuple[np.ndarray, np.ndarray]:
-    """生成可复现的单位二十面体球。"""
+    """Generate a reproducible unit icosahedral sphere."""
 
     if subdivisions < 0 or subdivisions > 6:
         raise ValueError("subdivisions must be between 0 and 6")
@@ -110,7 +110,7 @@ def create_icosphere(subdivisions: int) -> tuple[np.ndarray, np.ndarray]:
 
 
 def _write_gifti(path: Path, vertices: np.ndarray, faces: np.ndarray) -> None:
-    """写出包含顶点和三角形的 GIFTI 表面。"""
+    """Write a GIFTI surface containing vertices and triangles."""
 
     point_array = GiftiDataArray(
         np.ascontiguousarray(vertices, dtype=np.float32),
@@ -126,7 +126,7 @@ def _write_gifti(path: Path, vertices: np.ndarray, faces: np.ndarray) -> None:
 
 
 def generate_fixture(output: Path, subdivisions: int = 3) -> dict[str, Path]:
-    """写出不含解剖数据的源和目标白质表面及球面。"""
+    """Write synthetic source and target white-matter surfaces and spheres without anatomical data."""
 
     output.mkdir(parents=True, exist_ok=True)
     sphere, faces = create_icosphere(subdivisions)
@@ -148,7 +148,7 @@ def generate_fixture(output: Path, subdivisions: int = 3) -> dict[str, Path]:
 
 
 def main() -> int:
-    """根据命令行参数生成测试网格。"""
+    """Generate test meshes from command-line arguments."""
 
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--output", type=Path, required=True)

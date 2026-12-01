@@ -1,4 +1,4 @@
-"使用局部位移插值的 GPU 常驻 FP32 CUDA DARTEL。"
+"GPU-resident FP32 CUDA DARTEL using local displacement interpolation."
 
 from functools import lru_cache
 import numpy as np
@@ -21,7 +21,7 @@ __device__ inline float sample(const float* f,Stencil s){
  return (f[s.a]*(1-s.fx)+f[s.b]*s.fx)*(1-s.fy)+(f[s.c]*(1-s.fx)+f[s.d]*s.fx)*s.fy;
 }
 __device__ inline float map_sample(const float* f,Stencil s,int i,int w,int h,int axis){
- // 先插值局部位移再加坐标，避免绝对坐标吞掉微小更新。
+ // Interpolate local displacement before adding base coordinates to avoid precision loss on small updates.
  float base=axis==0?float(s.x0-i%w):float(s.y0-i/w);
  float b=axis==0?float(s.x1-s.x0):0.0f;
  float c=axis==0?0.0f:float(s.y1-s.y0);
@@ -102,7 +102,7 @@ compose_at(displacement,jacobian,out_displacement,out_jacobian,s,i,n,w,h);
 
 @lru_cache(maxsize=8)
 def _kernels(device):
-    "按设备缓存四组融合核。"
+    "Cache the four fused kernel groups per device."
     import cupy as cp
 
     module = cp.RawModule(code=_SOURCE, options=("--std=c++11", "--fmad=false"))
@@ -113,7 +113,7 @@ def _kernels(device):
 
 
 def _call(name, inputs, shapes):
-    "按空间形状分配梯度、Hessian 或形变输出并启动内核。"
+    "Allocate gradient, Hessian, or deformation output by spatial shape and launch kernel."
     import cupy as cp
 
     outputs = tuple(cp.empty(shape, cp.float32) for shape in shapes)
@@ -125,7 +125,7 @@ def _call(name, inputs, shapes):
 
 
 def small(velocity, scale):
-    "构建小形变位移和雅可比。"
+    "Build small-deformation displacement and Jacobian."
     import cupy as cp
 
     h, w = velocity.shape[1:]
@@ -135,14 +135,14 @@ def small(velocity, scale):
 
 
 def compose(displacement, jacobian):
-    "复合局部位移及其雅可比。"
+    "Compose local displacements and their Jacobians."
     return _call(
         "compose", (displacement, jacobian), (displacement.shape, jacobian.shape)
     )
 
 
 def objective(source, target, displacement, jacobian, small_jacobian):
-    "计算对称目标函数的梯度、Hessian 和误差。"
+    "Compute gradient, Hessian, and error for the symmetric objective."
     h, w = source.shape
     return _call(
         "objective",
@@ -152,7 +152,7 @@ def objective(source, target, displacement, jacobian, small_jacobian):
 
 
 def transport(gradient, hessian, displacement, jacobian, squarings):
-    "通过重复平方运输导数。"
+    "Transport derivatives via scaling-and-squaring."
     for _ in range(squarings):
         gradient, hessian, displacement, jacobian = _call(
             "transport",
@@ -163,7 +163,7 @@ def transport(gradient, hessian, displacement, jacobian, squarings):
 
 
 def step(velocity, source, target, squarings, iterations, mu, identity_weight):
-    "执行对称形变更新，默认保留四十次 PCG 迭代。"
+    "Run symmetric deformation update, keeping 40 PCG iterations by default."
     import cupy as cp
 
     scale = 2.0**-squarings
@@ -210,7 +210,7 @@ def step(velocity, source, target, squarings, iterations, mu, identity_weight):
 
 
 def run_schedule(source, target, schedule, iterations=40):
-    "将尺度调度保持在设备端，并恢复最终 FP64 指数映射接口。"
+    "Keep the scale schedule device-resident and restore the final FP64 exponential-map interface."
     import cupy as cp
 
     source = np.ascontiguousarray(source, np.float32)

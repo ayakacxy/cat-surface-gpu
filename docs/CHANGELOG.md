@@ -2,6 +2,19 @@
 
 [English](CHANGELOG.md) · [简体中文](CHANGELOG.zh-CN.md)
 
+## [0.4.0] - 2026-12-01
+
+### Changed
+
+- Accelerated Metal spherical inflation with `packed_float3` threadgroup storage, threadgroup size 96, hoisted `/ 3.0f`, and 500-sweep compiled batches (Apple M5: 2.183 s → 1.446 s end-to-end).
+- Accelerated CUDA tiled area smoothing by hoisting `/ 3.0f` out of the inner triangle loop.
+- Reused shared source/target resampling topologies, target resampler, and smoothing topology across initial rotation and main registration passes, enabling binary topology caching across all backends.
+- Added speculative Nelder–Mead batching (`[reflected, expanded, contracted]` and shrink batches) for GPU initial rotation, fused threadgroup `simd_sum` reduction for Metal rotation costs, and `128³` spatial grid indexing.
+- Removed redundant `SurfaceTopology` construction during CLI paired-mesh validation and added a float32 fast path with exact float64 fallback for `GiftiSurface` validation.
+- Standardized all code comments, docstrings, and runtime error/log messages in English across `src/`, `scripts/`, `tools/`, and `tests/`.
+
+[Release notes](RELEASE_v0.4.0.md) · [Benchmarks](BENCHMARKS_v0.4.0.md)
+
 ## [0.3.0] - 2026-10-18
 
 ### Added
@@ -53,6 +66,7 @@
 
 [Release notes](RELEASE_v0.1.0.md) · [Benchmarks](BENCHMARKS.md)
 
+[0.4.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.4.0
 [0.3.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.1.0

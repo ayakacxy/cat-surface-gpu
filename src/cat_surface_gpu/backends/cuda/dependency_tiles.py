@@ -1,4 +1,4 @@
-"构建包含颜色闭合依赖的整数分块拓扑。"
+"Build integer tile topology with color-closed dependencies."
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from numba.typed import List
 
 @njit(cache=True)
 def _dependency_patches(neighbours, degree, colors, size):
-    "收集每个输出分块按颜色排序的完整依赖。"
+    "Collect complete color-ordered dependencies for each output tile."
     count = len(neighbours)
     used = np.zeros(count, np.bool_)
     queued = np.zeros(count, np.int32)
@@ -130,7 +130,7 @@ def _make_tables(faces, topology, size=256):
         raise ValueError("CAT color groups must contain independent vertices")
     patches = _dependency_patches(topology.neighbours, topology.degree, colors, size)
     width = max(len(patch[0]) for patch in patches)
-    # 共享内存和十位局部索引将分块宽度限制为一千零二十四。
+    # Shared memory and 10-bit local indices limit tile width to 1024.
     if width > 1024:
         if size > 1:
             return _make_tables(faces, topology, max(1, size // 2))

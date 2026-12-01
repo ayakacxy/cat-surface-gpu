@@ -18,7 +18,7 @@ Add `cuda` (`-e ".[cuda,test]"`) for NVIDIA CUDA development or `metal` (`-e ".[
 
 - Keep pull requests focused on a single topic.
 - Update English and Simplified Chinese documentation together when user-facing behavior changes.
-- Write new code comments and docstrings in Chinese; keep third-party license notices in their original language.
+- Write new code comments and docstrings in English; keep third-party license notices in their original language.
 - Never commit patient data, credentials, local caches, or build artifacts. Preserve upstream attributions and license notices when adapting code.
 
 For algorithm or solver changes, describe any impact on mesh indexing, precision, solver settings, or stopping criteria, and compare against the baseline on identical inputs. Report topology integrity and numerical differences; for performance changes, include hardware, timing scope, cache state, and repeated medians (see [Reproducibility](REPRODUCIBILITY.md)).

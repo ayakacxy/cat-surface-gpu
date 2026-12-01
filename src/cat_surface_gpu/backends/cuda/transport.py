@@ -1,10 +1,10 @@
-"融合 DARTEL 五通道导数采样和雅可比累加。"
+"Fuse 5-channel DARTEL derivative sampling and Jacobian accumulation."
 
 from functools import lru_cache
 import numpy as np
 
 SOURCE = r"""
-// 按 FP64 顺序计算周期经度、反射纬度和双线性权重。
+// Compute periodic longitude, reflected latitude, and bilinear weights in FP64 order.
 __device__ int bound_x(long long x,int width) {
     long long value=x%width;return (int)(value<0?value+width:value);
 }
@@ -49,7 +49,7 @@ extern "C" __global__ void transport_accumulate(const double* gradient,
 
 @lru_cache(maxsize=8)
 def _kernel(device):
-    "按设备缓存五通道采样核，并关闭隐式 FMA。"
+    "Cache the 5-channel sampling kernel per device with implicit FMA disabled."
     import cupy as cp
 
     return cp.RawModule(
@@ -58,7 +58,7 @@ def _kernel(device):
 
 
 def transport_accumulate(gradient, hessian, mapping, jacobian):
-    "只读输入并写入独立输出，避免采样与写入竞争。"
+    "Read inputs only and write to separate outputs to avoid read/write races."
     import cupy as cp
 
     height, width = gradient.shape[1:]

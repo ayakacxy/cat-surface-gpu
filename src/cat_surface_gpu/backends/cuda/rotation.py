@@ -1,11 +1,11 @@
-"融合初始旋转的面查询、最近点插值和逐点平方误差。"
+"Fuse face lookup, closest-point interpolation, and pointwise squared error for initial rotation."
 
 from functools import lru_cache
 import numpy as np
 
 
 SOURCE = r"""
-// 保留 FP32 几何及 FP64 查询，并关闭隐式 FMA。
+// Preserve FP32 geometry and FP64 queries with implicit FMA disabled.
 __device__ double segment(const double* q,const float* a,const float* b,double* p) {
     float dx=b[0]-a[0],dy=b[1]-a[1],dz=b[2]-a[2];
     float denominator=(dx*dx+dy*dy)+dz*dz;
@@ -29,7 +29,7 @@ extern "C" __global__ void rotation_errors(const double* rotated,const double* s
     int iy=min(grid-1,max(0,(int)floor((q[1]/scale+1.0)*(grid/2.0))));
     int iz=min(grid-1,max(0,(int)floor((q[2]/scale+1.0)*(grid/2.0))));
     int cell=ix+grid*(iy+grid*iz),begin=offsets[cell],end=offsets[cell+1];
-    // 空单元保留数组实现 argmin 选择首项的行为。
+    // Preserve the array implementation's argmin tie-breaking (first element) for empty cells.
     if(end==begin)end=begin+1;
     double best_distance=__longlong_as_double(0x7ff0000000000000LL),best_point[3]={};int best_face=-1;
     for(int pos=begin;pos<end;++pos) {
@@ -89,7 +89,7 @@ extern "C" __global__ void rotation_errors(const double* rotated,const double* s
 
 @lru_cache(maxsize=8)
 def _kernel(device):
-    "按设备缓存融合内核，保留原浮点精度。"
+    "Cache fused kernels per device while preserving original floating-point precision."
     import cupy as cp
 
     return cp.RawModule(
@@ -116,7 +116,7 @@ def rotation_errors(
     start,
     stop,
 ):
-    "按既有分块返回逐点误差，沿用原 CuPy 归约。"
+    "Return pointwise errors using existing chunking and original CuPy reductions."
     import cupy as cp
 
     angles, total = rotated.shape[:2]

@@ -1,4 +1,4 @@
-"基于官方 CAT 当前流程组装的球面 DARTEL 配准。"
+"Spherical DARTEL registration assembled from the official CAT pipeline."
 
 from __future__ import annotations
 
@@ -42,7 +42,7 @@ import numpy as np
 
 @dataclass(frozen=True)
 class SurfWarpResult:
-    "保存注册球面、最终速度场和分阶段耗时。"
+    "Store registered sphere, final velocity field, and per-stage timings."
 
     vertices: np.ndarray
     velocity: np.ndarray
@@ -64,7 +64,7 @@ def _validate_inputs(
     rotation_max_iter,
     pcg_check_interval,
 ) -> None:
-    """在创建 CUDA 数据前检查网格数组和求解选项。"""
+    """Validate mesh arrays and solver options before allocating CUDA data."""
 
     for name, vertices, sphere, faces in (
         ("source", source_vertices, source_sphere_vertices, source_faces),
@@ -73,7 +73,7 @@ def _validate_inputs(
         GiftiSurface(vertices, faces)
         GiftiSurface(sphere, faces)
         if np.asarray(vertices).shape != np.asarray(sphere).shape:
-            raise ValueError(f"{name} 表面与球面的顶点数量必须相同")
+            raise ValueError(f"{name} surface and sphere must have the same vertex count")
     for name, value in (
         ("solver_iterations", solver_iterations),
         ("rotation_point_chunk", rotation_point_chunk),
@@ -83,11 +83,11 @@ def _validate_inputs(
     if pcg_check_interval is not None:
         _positive_integer("pcg_check_interval", pcg_check_interval, minimum=0)
     if solver_backend not in ("pcg", "fmg"):
-        raise ValueError("solver_backend 必须是 pcg 或 fmg")
+        raise ValueError("solver_backend must be 'pcg' or 'fmg'")
 
 
 def _normalise_sphere(vertices: np.ndarray) -> np.ndarray:
-    "复现 CAT 入口的质心平移和逐点单位化。"
+    "Reproduce CAT entry-point centroid centering and pointwise unit normalization."
 
     points = np.ascontiguousarray(vertices, dtype=np.float32)
     if points.ndim != 2 or points.shape[1] != 3:
@@ -115,43 +115,54 @@ def _initial_rotation_cupy(
     rotation_refine: bool,
     rotation_max_iter: int,
     backend: str = "cupy",
+    source_topology=None,
+    target_topology=None,
+    target_resampler=None,
+    smoothing_topology=None,
 ) -> tuple[np.ndarray, float, int, int]:
-    "执行官方首轮 15/10 mm depth-potential 刚体旋转。"
+    "Run the official first-pass 15/10 mm depth-potential rigid rotation."
 
     started = time.perf_counter()
     source_sphere_vertices = _normalise_sphere(source_sphere_vertices)
     target_sphere_vertices = _normalise_sphere(target_sphere_vertices)
-    source_topology = build_resampling_topology(
-        source_faces,
-        len(source_sphere_vertices),
-        binary_cache=backend == "cupy" and cuda_optimized(),
-    )
-    target_topology = build_resampling_topology(
-        target_faces,
-        len(target_sphere_vertices),
-        binary_cache=backend == "cupy" and cuda_optimized(),
-    )
+    if source_topology is None:
+        source_topology = build_resampling_topology(
+            source_faces,
+            len(source_sphere_vertices),
+            binary_cache=True,
+        )
+    if target_topology is None:
+        target_topology = build_resampling_topology(
+            target_faces,
+            len(target_sphere_vertices),
+            binary_cache=True,
+        )
     source_resampler = prepare_spherical_resampler(
         source_sphere_vertices,
         source_faces,
         topology=source_topology,
         backend=backend,
     )
-    target_resampler = prepare_spherical_resampler(
-        target_sphere_vertices,
-        target_faces,
-        topology=target_topology,
-        backend=backend,
-    )
+    if target_resampler is None:
+        target_resampler = prepare_spherical_resampler(
+            target_sphere_vertices,
+            target_faces,
+            topology=target_topology,
+            backend=backend,
+        )
     resampled_source = source_resampler.apply(source_vertices)
     resampled_source_sphere = source_resampler.apply(source_sphere_vertices)
     resampled_target = target_resampler.apply(target_vertices)
     resampled_target_sphere = target_resampler.apply(target_sphere_vertices)
     common_faces = source_resampler.target_faces
     if not np.array_equal(common_faces, target_resampler.target_faces):
-        raise RuntimeError("初始旋转的源和目标标准球 faces 不一致")
-    topology = build_smoothing_topology(
-        common_faces, source_resampler.target_vertices.shape[0]
+        raise RuntimeError("Source and target standard sphere faces mismatch during initial rotation")
+    topology = (
+        smoothing_topology
+        if smoothing_topology is not None
+        else build_smoothing_topology(
+            common_faces, source_resampler.target_vertices.shape[0]
+        )
     )
     smoothed_source = smooth_positions_cupy(
         resampled_source,
@@ -204,11 +215,11 @@ def _initial_rotation_cupy(
             topology=topology,
             array_module=np if backend in ("cpu", "metal") else None,
         )
-    # 更细空间网格将每次查询候选面从约一百二十个减少至约四十五个，
-    # 代价是额外索引分配；内存不足时在下方缩小网格。
-    rotation_grid_size = 256
-    # 较大分块显著减少每次代价求值的 CUDA 核启动次数；内存不足时逐步缩小，
-    # 保持候选角度、面顺序与 Nelder–Mead 停止条件不变。
+    # For an 81,920-face resampled sphere, a 128^3 grid has 8x fewer cells and builds 3-10x faster than 256^3,
+    # greatly reducing RAM/VRAM usage with identical rotation search results; fall back further on OOM.
+    rotation_grid_size = 128
+    # Larger chunks cut CUDA kernel launches per cost evaluation; shrink on OOM while keeping
+    # candidate angles, face ordering, and Nelder-Mead stopping criteria unchanged.
     if backend in ("cpu", "metal"):
         cp = np
     else:
@@ -259,7 +270,7 @@ def _initial_rotation_cupy(
 
 
 def _point_to_uv(vertices: np.ndarray) -> tuple[np.ndarray, np.ndarray]:
-    "复现官方新坐标系的单位球点到 UV 变换。"
+    "Reproduce the official unit-sphere-to-UV coordinate transform."
 
     points = np.asarray(vertices, dtype=np.float64)
     lengths = np.linalg.norm(points, axis=1)
@@ -276,7 +287,7 @@ def apply_deformation_to_sphere(
     *,
     inverse: bool = True,
 ) -> np.ndarray:
-    "复现 ``apply_warp(sphere, sphere, deformation)`` 的 UV 位移路径。"
+    "Reproduce the UV displacement path of ``apply_warp(sphere, sphere, deformation)``."
 
     mapping = np.ascontiguousarray(deformation, dtype=np.float64)
     if mapping.ndim != 3 or mapping.shape[0] != 2:
@@ -317,7 +328,7 @@ def apply_deformation_to_sphere(
         displacement_v + np.floor(-displacement_v),
         displacement_v,
     )
-    # 上游先将周期位移折回主区间，再施加球面面积权重；不得调换顺序。
+    # Upstream wraps periodic displacements into the principal interval before applying spherical area weights; do not reorder.
     displacement_u *= pole_weight
     displacement_v *= pole_weight
 
@@ -381,7 +392,7 @@ def surfwarp_single_run_cupy(
     backend: str = "cupy",
     progress: Callable[[str], None] | None = None,
 ) -> SurfWarpResult:
-    """校验公开单次配准调用，再进入已验证的内部计算。"""
+    """Validate public single-run registration inputs before entering the internal implementation."""
 
     _validate_inputs(
         source_vertices,
@@ -445,7 +456,7 @@ def _surfwarp_single_run(
     backend: str = "cupy",
     progress: Callable[[str], None] | None = None,
 ) -> SurfWarpResult:
-    "组装一次官方 DARTEL run，可选执行官方初始刚体旋转。"
+    "Assemble a single official DARTEL run with optional official initial rigid rotation."
 
     if backend not in ("cpu", "cupy", "metal"):
         raise ValueError("backend must be cpu, cupy or metal")
@@ -467,11 +478,11 @@ def _surfwarp_single_run(
         else SurfWarpParameters(rotate=False, average=False, runs=1)
     )
     if options.average or options.runs != 1:
-        raise ValueError("当前单次组装入口要求 average=False、runs=1")
+        raise ValueError("Single-run entry point requires average=False and runs=1")
     if options.multires_levels != 0:
-        raise NotImplementedError("当前单次组装入口尚未实现 multires")
+        raise NotImplementedError("multires is not implemented for the single-run entry point")
     if any(kind != 5 for kind in options.curvature_types[: options.steps]):
-        raise NotImplementedError("当前单次组装入口只实现 curvtype=5")
+        raise NotImplementedError("Single-run entry point only implements curvtype=5")
 
     timings: dict[str, float] = {}
     started = time.perf_counter()
@@ -542,7 +553,7 @@ def _surfwarp_single_run(
 
     common_faces = source_resampler.target_faces
     if not np.array_equal(common_faces, target_resampler.target_faces):
-        raise RuntimeError("源和目标标准球 faces 不一致")
+        raise RuntimeError("Source and target standard sphere faces do not match")
     if smoothing_topology is None:
         smoothing_topology = build_smoothing_topology(
             common_faces, source_resampler.target_vertices.shape[0]
@@ -565,8 +576,8 @@ def _surfwarp_single_run(
     timings["mapping_setup"] = mapped - prepared
 
     schedule = options.dartel_schedule()
-    # 目标标量保留在 GPU，循环结束后一次取回，避免每次 DARTEL 更新
-    # 在 Python 与 CUDA 之间同步。
+    # Keep objective scalars on GPU and fetch once after the loop to avoid per-update
+    # Python-CUDA synchronization during DARTEL.
     objective_scalars = []
     solver_steps_used: list[int] = []
     velocity = None
@@ -630,12 +641,12 @@ def _surfwarp_single_run(
             target_sheet = apply_sphere_sheet_mapping(target_mapping, target_values)
         else:
             if len(target_feature_sheets) != options.steps:
-                raise ValueError("target_feature_sheets 长度必须等于 steps")
+                raise ValueError("target_feature_sheets length must equal steps")
             target_sheet = target_feature_sheets[step]
         source_sheet = apply_sphere_sheet_mapping(source_mapping, source_values)
         feature_seconds += time.perf_counter() - feature_started
 
-        # 当前上游单层实现在每个阶段清空初始流场。
+        # Current upstream single-resolution implementation zeroes the initial flow field at each stage.
         velocity = cp.zeros(
             (2, source_sheet.shape[0], source_sheet.shape[1]),
             dtype=cp.float64,
@@ -703,7 +714,7 @@ def _surfwarp_single_run(
         timings["solver_iterations_max"] = float(np.max(solver_steps_used))
 
     if velocity is None:
-        raise RuntimeError("没有执行 DARTEL step")
+        raise RuntimeError("No DARTEL step was executed")
     exponent_started = time.perf_counter()
     deformation_gpu, _ = exponentiate_velocity(velocity, 10)
     deformation = (
@@ -750,7 +761,7 @@ def surfwarp_cupy(
     backend: str = "cupy",
     progress: Callable[[str], None] | None = None,
 ) -> SurfWarpResult:
-    "执行官方初始旋转、多个 runs 以及极点平均状态机。"
+    "Execute official initial rotation, multiple runs, and the pole-averaging state machine."
 
     _validate_inputs(
         source_vertices,
@@ -776,9 +787,9 @@ def surfwarp_cupy(
 
     options = parameters if parameters is not None else SurfWarpParameters()
     if options.multires_levels != 0:
-        raise NotImplementedError("当前完整入口尚未实现 multires")
+        raise NotImplementedError("multires is not implemented for the full entry point")
     if any(kind != 5 for kind in options.curvature_types[: options.steps]):
-        raise NotImplementedError("当前完整入口只实现前两层 curvtype=5")
+        raise NotImplementedError("Full entry point only implements curvtype=5 for the first two levels")
 
     started = time.perf_counter()
     working_source_sphere = _normalise_sphere(source_sphere_vertices)
@@ -786,6 +797,28 @@ def surfwarp_cupy(
     timings: dict[str, float] = {}
     objectives: list[float] = []
     last_result: SurfWarpResult | None = None
+
+    # Share source/target topology, target resampler, and smoothing topology across initial rotation and both main runs to avoid rebuilding.
+    shared_source_topology = build_resampling_topology(
+        source_faces,
+        len(source_sphere_vertices),
+        binary_cache=True,
+    )
+    shared_target_topology = build_resampling_topology(
+        target_faces,
+        len(target_sphere_vertices),
+        binary_cache=True,
+    )
+    shared_target_resampler = prepare_spherical_resampler(
+        normalized_target_sphere,
+        target_faces,
+        topology=shared_target_topology,
+        backend=backend,
+    )
+    shared_common_faces = shared_target_resampler.target_faces
+    shared_smoothing_topology = build_smoothing_topology(
+        shared_common_faces, shared_target_resampler.target_vertices.shape[0]
+    )
 
     if options.rotate:
         if progress is not None:
@@ -806,34 +839,16 @@ def surfwarp_cupy(
             rotation_refine=rotation_refine,
             rotation_max_iter=rotation_max_iter,
             backend=backend,
+            source_topology=shared_source_topology,
+            target_topology=shared_target_topology,
+            target_resampler=shared_target_resampler,
+            smoothing_topology=shared_smoothing_topology,
         )
         timings["rotation_point_chunk"] = float(rotation_chunk_used)
         timings["rotation_grid_size"] = float(rotation_grid_used)
     else:
         timings["initial_rotation"] = 0.0
 
-    # 两次主配准共享目标球重采样、平滑拓扑和二维映射；平均极点的
-    # 旋转配准仍构建自己的几何相关目标状态。
-    shared_source_topology = build_resampling_topology(
-        source_faces,
-        len(source_sphere_vertices),
-        binary_cache=backend == "cupy" and cuda_optimized(),
-    )
-    shared_target_topology = build_resampling_topology(
-        target_faces,
-        len(target_sphere_vertices),
-        binary_cache=backend == "cupy" and cuda_optimized(),
-    )
-    shared_target_resampler = prepare_spherical_resampler(
-        normalized_target_sphere,
-        target_faces,
-        topology=shared_target_topology,
-        backend=backend,
-    )
-    shared_common_faces = shared_target_resampler.target_faces
-    shared_smoothing_topology = build_smoothing_topology(
-        shared_common_faces, shared_target_resampler.target_vertices.shape[0]
-    )
     shared_target_mapping = build_sphere_sheet_mapping(
         shared_target_resampler.apply(normalized_target_sphere),
         shared_common_faces,
@@ -967,7 +982,7 @@ def surfwarp_cupy(
             working_source_sphere = run_result.vertices
 
     if last_result is None:
-        raise RuntimeError("runs 没有产生任何 SurfWarp 结果")
+        raise RuntimeError("runs did not produce any SurfWarp result")
     timings["total"] = time.perf_counter() - started
     GiftiSurface(last_result.vertices, source_faces)
     return SurfWarpResult(

@@ -1,4 +1,4 @@
-"在线程组内按顺序更新的 FP32 分块 CAT 面积平滑。每块拥有互不重叠的输出顶点，包含颜色顺序更新所需的传递依赖；边界依赖在块内重算。每块读取前一完整迭代，因此无需跨线程组屏障或原子自旋等待。几何和选择核将整球保留在 GPU。"
+"FP32 tiled CAT area smoothing with in-order updates inside each threadgroup. Each tile owns disjoint output vertices plus the transitive dependencies required for color-ordered updates; boundary dependencies are recomputed within the tile. Each tile reads the previous full iteration, avoiding cross-threadgroup barriers or atomic spin-waits. Geometry and selection kernels keep the entire sphere on GPU."
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from numba.typed import List
 
 @njit(cache=True)
 def _dependency_patches(neighbours, degree, colors, size):
-    "分割顶点，并补齐每个分块对较早颜色的依赖。"
+    "Partition vertices and complete each tile's dependencies on earlier colors."
     count = len(neighbours)
     used = np.zeros(count, np.bool_)
     queued = np.zeros(count, np.int32)
@@ -130,7 +130,7 @@ def _make_tables(faces, topology, size=256):
         raise ValueError("CAT color groups must contain independent vertices")
     patches = _dependency_patches(topology.neighbours, topology.degree, colors, size)
     width = max(len(patch[0]) for patch in patches)
-    # 三个十位局部索引装入一个 uint；float3 占十六字节共享内存。
+    # Pack three 10-bit local indices into one uint; float3 takes 16 bytes in shared memory.
     if width > 1024:
         if size > 1:
             return _make_tables(faces, topology, max(1, size // 2))
@@ -155,37 +155,38 @@ _SOURCE = r"""
 uint patch=threadgroup_position_in_grid.x, lane=thread_position_in_threadgroup.x;
 uint W=uint(ids_shape[1]), D=uint(triangles_shape[2]), O=uint(owned_shape[1]);
 uint C=uint(offsets_shape[1])-1;
-threadgroup float3 positions[WIDTH];
-for(uint i=lane;i<W;i+=128){
+threadgroup packed_float3 positions[WIDTH];
+for(uint i=lane;i<W;i+=96){
     int id=ids[patch*W+i];
-    positions[i]=id>=0?float3(points[id*3],points[id*3+1],points[id*3+2]):float3(0.0f);
+    positions[i]=id>=0?packed_float3(points[id*3],points[id*3+1],points[id*3+2]):packed_float3(0.0f);
 }
 threadgroup_barrier(mem_flags::mem_threadgroup);
 for(uint color=0;color<C;++color){
     uint begin=uint(offsets[patch*(C+1)+color]);
     uint end=uint(offsets[patch*(C+1)+color+1]);
-    for(uint i=begin+lane;i<end;i+=128){
+    for(uint i=begin+lane;i<end;i+=96){
         uint row=patch*W+i;
         float total=0.0f; float3 weighted=0.0f;
-        for(uint k=0;k<uint(counts[row]);++k){
+        uint cnt=uint(counts[row]);
+        for(uint k=0;k<cnt;++k){
             uint packed=triangles[row*D+k];
-            float3 a=positions[packed&1023u];
-            float3 b=positions[(packed>>10)&1023u];
-            float3 c=positions[packed>>20];
+            float3 a=float3(positions[packed&1023u]);
+            float3 b=float3(positions[(packed>>10)&1023u]);
+            float3 c=float3(positions[packed>>20]);
             float area=0.5f*metal::length(metal::cross(b-a,c-a));
             area=metal::isfinite(area)?metal::clamp(area,0.0f,1.0f):0.0f;
             total+=area;
-            weighted+=area*(a+b+c)/3.0f;
+            weighted+=area*(a+b+c);
         }
-        if(total>0.0f)positions[i]=weighted/total;
+        if(total>0.0f)positions[i]=packed_float3(weighted/(3.0f*total));
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
 }
-for(uint o=lane;o<O;o+=128){
+for(uint o=lane;o<O;o+=96){
     int i=owned[patch*O+o];
     if(i<0)continue;
     uint v=uint(ids[patch*W+uint(i)]);
-    float3 p=positions[i];
+    float3 p=float3(positions[i]);
     output[v*3]=p.x;output[v*3+1]=p.y;output[v*3+2]=p.z;
 }
 """
@@ -195,30 +196,31 @@ _DISTANCE_SOURCE = r"""
 uint patch=threadgroup_position_in_grid.x, lane=thread_position_in_threadgroup.x;
 uint W=uint(ids_shape[1]), D=uint(rings_shape[2]), O=uint(owned_shape[1]);
 uint C=uint(offsets_shape[1])-1;
-threadgroup float3 positions[WIDTH];
-for(uint i=lane;i<W;i+=128){
+threadgroup packed_float3 positions[WIDTH];
+for(uint i=lane;i<W;i+=96){
     int id=ids[patch*W+i];
-    positions[i]=id>=0?float3(points[id*3],points[id*3+1],points[id*3+2]):float3(0.0f);
+    positions[i]=id>=0?packed_float3(points[id*3],points[id*3+1],points[id*3+2]):packed_float3(0.0f);
 }
 threadgroup_barrier(mem_flags::mem_threadgroup);
 for(uint color=0;color<C;++color){
     uint begin=uint(offsets[patch*(C+1)+color]),end=uint(offsets[patch*(C+1)+color+1]);
-    for(uint i=begin+lane;i<end;i+=128){
+    for(uint i=begin+lane;i<end;i+=96){
         uint row=patch*W+i;
         if(!selected[ids[row]])continue;
-        float3 old=positions[i],weighted=0.0f;float total=0.0f;
-        for(uint k=0;k<uint(counts[row]);++k){
-            float3 other=positions[rings[row*D+k]],delta=metal::abs(other-old);
+        float3 old=float3(positions[i]),weighted=0.0f;float total=0.0f;
+        uint cnt=uint(counts[row]);
+        for(uint k=0;k<cnt;++k){
+            float3 other=float3(positions[rings[row*D+k]]),delta=metal::abs(other-old);
             float distance=(delta.x+delta.y)+delta.z;
             total+=distance;weighted+=distance*other;
         }
-        if(total>0.0f)positions[i]=old*(1.0f-strength[0])+(weighted/total)*strength[0];
+        if(total>0.0f)positions[i]=packed_float3(old*(1.0f-strength[0])+(weighted/total)*strength[0]);
     }
     threadgroup_barrier(mem_flags::mem_threadgroup);
 }
-for(uint o=lane;o<O;o+=128){
+for(uint o=lane;o<O;o+=96){
     int i=owned[patch*O+o];if(i<0)continue;
-    uint v=uint(ids[patch*W+uint(i)]);float3 p=positions[i];
+    uint v=uint(ids[patch*W+uint(i)]);float3 p=float3(positions[i]);
     output[v*3]=p.x;output[v*3+1]=p.y;output[v*3+2]=p.z;
 }
 """
@@ -280,13 +282,13 @@ class _Plan:
             inputs=[points, *self.tables],
             output_shapes=[points.shape],
             output_dtypes=[mx.float32],
-            grid=(self.tables[0].shape[0] * 128, 1, 1),
-            threadgroup=(128, 1, 1),
+            grid=(self.tables[0].shape[0] * 96, 1, 1),
+            threadgroup=(96, 1, 1),
             stream=mx.gpu,
         )[0]
 
     def _batch(self, points):
-        for _ in range(250):
+        for _ in range(500):
             points = self.step(points)
         return points
 
@@ -335,8 +337,8 @@ class _Plan:
             ],
             output_shapes=[points.shape],
             output_dtypes=[mx.float32],
-            grid=(ids.shape[0] * 128, 1, 1),
-            threadgroup=(128, 1, 1),
+            grid=(ids.shape[0] * 96, 1, 1),
+            threadgroup=(96, 1, 1),
             stream=mx.gpu,
         )[0]
 
@@ -364,11 +366,11 @@ class _Plan:
         done = 0
         while done < iterations - 1:
             remaining = min(1000 - done % 1000, iterations - 1 - done)
-            while remaining >= 250:
+            while remaining >= 500:
                 state = self.batch(state)
                 mx.eval(state)
-                done += 250
-                remaining -= 250
+                done += 500
+                remaining -= 500
             while remaining >= 50:
                 state = self.short_batch(state)
                 mx.eval(state)
@@ -411,7 +413,7 @@ def _get_plan(faces, topology):
 
 
 def smooth_areal_metal(points, faces, topology, iterations):
-    "原地更新 FP32 坐标，保留 CPU 颜色顺序和投影频率。单项有界缓存只保存拓扑；每次调用和每个半球均重建坐标、半径及迭代状态。"
+    "Update FP32 coordinates in place while preserving CPU color order and projection frequency. The single-entry bounded cache stores topology only; coordinates, radii, and iteration state are rebuilt per call and per hemisphere."
     mx = _mlx()
     if points.dtype != np.float32 or points.shape != (len(topology.neighbours), 3):
         raise ValueError(
@@ -517,7 +519,7 @@ def _geometry_kernels():
 
 
 def surf_to_sphere_metal(vertices, faces, parameters=None, topology=None):
-    "通过保序 FP32 Metal 更新和 CPU 拓扑准备生成球面。"
+    "Generate a sphere using order-preserving FP32 Metal updates and CPU topology preparation."
     from cat_surface_gpu.parameters import Surf2SphereParameters
     from cat_surface_gpu.topology import build_surface_topology
 
@@ -621,7 +623,7 @@ def surf_to_sphere_metal(vertices, faces, parameters=None, topology=None):
                     points = plan.distance(points, all_selected, strength, iterations)
                     radius = mx.sqrt(mx.sum((points / spans) ** 2, axis=1))
                     points = points * (1 + (inflation - 1) * (1 - radius))[:, None]
-                # 参考实现不使用最后一轮的选择结果。
+                # The reference implementation does not use the selection result from the final round.
                 if cycle < cycles and finger_iterations > 0:
                     area, vertex_areas = areas(points)
                     compression = dispatch(

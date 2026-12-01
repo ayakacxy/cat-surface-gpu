@@ -1,4 +1,4 @@
-"""验证新增设备入口、实际 CPU 配准及 GPU 内核精度。"""
+"""Verify device dispatch entry points, CPU registration, and GPU kernel accuracy."""
 
 import sys
 
@@ -12,7 +12,7 @@ from cat_surface_gpu.surfwarp import surfwarp_cupy
 
 @pytest.mark.parametrize("backend", ["cpu", "metal"])
 def test_platform_complete_entry_without_cupy(backend, monkeypatch):
-    """完整编排在 CPU/Metal 上不能导入 CuPy；真实 Metal 运算需要 Mac。"""
+    """Full orchestration on CPU/Metal must not import CuPy; real Metal execution requires macOS."""
     if backend == "metal" and sys.platform != "darwin":
         pytest.skip("Metal requires a real Apple GPU")
     if backend == "metal":
@@ -51,7 +51,7 @@ def test_platform_complete_entry_without_cupy(backend, monkeypatch):
 
 
 def test_metal_unavailable_fails_explicitly():
-    """显式选择不可用的 Metal 时直接报错。"""
+    """Explicitly selecting unavailable Metal must raise an error immediately."""
     if sys.platform == "darwin":
         pytest.skip("Non-Mac preflight only")
     vertices, faces = create_icosphere(1)
@@ -63,7 +63,7 @@ def test_metal_unavailable_fails_explicitly():
 
 @pytest.mark.cuda
 def test_fp32_pcg_against_fp64():
-    """小型非平凡系统检查实际 CUDA 的 FP32 解与 FP64 参考。"""
+    """Check real CUDA FP32 solution against FP64 reference on a small non-trivial system."""
     cp = pytest.importorskip("cupy")
     try:
         if cp.cuda.runtime.getDeviceCount() < 1:

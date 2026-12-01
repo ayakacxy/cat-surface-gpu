@@ -1,4 +1,4 @@
-"""独立包的任务缓存与设备选择，不依赖 FlashCHARM。"""
+"""Standalone package task cache and device selection without FlashCHARM dependencies."""
 
 from contextlib import nullcontext
 import os
@@ -7,7 +7,7 @@ import sys
 
 
 def cache_directory(name: str) -> Path:
-    """将目标缓存写入调用者指定位置，默认归入当前目录的任务子目录。"""
+    """Write target cache to the caller-specified location, defaulting to a task subdirectory in cwd."""
     if not name or Path(name).name != name or name in {".", ".."}:
         raise ValueError("Cache name must be a single directory component")
     root = Path(
@@ -19,7 +19,7 @@ def cache_directory(name: str) -> Path:
 
 
 def resolve_device(device: str) -> str:
-    """显式设备不会静默回退；自动模式优先选择本机可用 GPU。"""
+    """Explicit devices never silently fall back; auto mode prefers an available local GPU."""
     if device != "auto":
         return device
     if sys.platform == "darwin":
@@ -41,7 +41,7 @@ def resolve_device(device: str) -> str:
 
 
 def host_device_context(device: str):
-    """检查 CPU 或 Metal 可用性；CUDA 上下文由原 CLI 管理。"""
+    """Check CPU or Metal availability; CUDA context is managed by the original CLI."""
     if device == "metal":
         from .backends.metal.surf2sphere import _mlx
 

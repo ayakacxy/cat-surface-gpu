@@ -1,11 +1,11 @@
-"固定迭代 PCG 的设备缓冲和计算图，保留原归约及更新核。"
+"Device buffers and CUDA graph for fixed-iteration PCG, preserving original reduction and update kernels."
 
 from functools import lru_cache
 import numpy as np
 
 
 class FixedPCG:
-    "可变输入使用独立缓冲，返回与复用工作区独立的结果。"
+    "Use separate buffers for mutable inputs and return results independent of reused workspaces."
 
     def __init__(self, shape, mu, identity_weight, iterations):
         import cupy as cp
@@ -32,7 +32,7 @@ class FixedPCG:
         self.dot, self.next_dot, self.denominator, self.step, self.beta = (
             cp.empty((), dtype=cp.float64) for _ in range(5)
         )
-        # 归约临时内存由本图独占，避免内存池复用。
+        # Keep reduction scratch memory exclusive to this graph to prevent memory-pool reuse.
         self.pool = cp.cuda.MemoryPool()
         self.graph = None
 
@@ -56,7 +56,7 @@ class FixedPCG:
         self.cp.sum(self.product, dtype=self.cp.float64, out=output)
 
     def _launch(self):
-        "保留乘法、求和、标量除法及 PCG 更新顺序。"
+        "Preserve multiplication, summation, scalar division, and PCG update order."
         cp = self.cp
         self.solution.fill(0)
         cp.copyto(self.residual, self.rhs)
@@ -119,7 +119,7 @@ class FixedPCG:
             cp.copyto(self.dot, self.next_dot)
 
     def solve(self, hessian, rhs):
-        "捕获固定依赖，每次刷新输入并返回独立结果数组。"
+        "Capture fixed dependencies; refresh inputs on each replay and return an independent result array."
         cp = self.cp
         cp.copyto(self.hessian, hessian)
         cp.copyto(self.rhs, rhs)
@@ -140,12 +140,12 @@ class FixedPCG:
 
 @lru_cache(maxsize=8)
 def _workspace(device, stream, shape, mu, identity_weight, iterations):
-    "按设备、网格和求解参数限制工作区缓存数量。"
+    "Bound workspace cache size by device, grid shape, and solver parameters."
     return FixedPCG(shape, mu, identity_weight, iterations)
 
 
 def solve_fixed_pcg(hessian, rhs, mu, identity_weight, iterations):
-    "仅执行固定迭代预算且无中途收敛检查的 CUDA PCG。"
+    "Execute only fixed-iteration CUDA PCG without mid-run convergence checks."
     import cupy as cp
 
     return _workspace(

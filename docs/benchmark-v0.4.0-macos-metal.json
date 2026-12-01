@@ -1,0 +1,69 @@
+{
+  "version": "0.4.0",
+  "date": "2026-12-01",
+  "chip": "Apple M5",
+  "sphere_metal": {
+    "median": 1.4457112919772044,
+    "min": 1.443017791985767,
+    "max": 1.4667100840015337,
+    "runs": [
+      1.4457112919772044,
+      1.443017791985767,
+      1.4667100840015337
+    ],
+    "timings": {
+      "metal_setup": 0.029830667015630752,
+      "low_smooth": 0.02038562501547858,
+      "inflate": 0.018120875000022352,
+      "very_inflate": 0.015765041986014694,
+      "high_smooth": 0.07894816700718366,
+      "ellipsoid": 0.0638758749992121,
+      "ellipsoid_projection": 0.0007313750102184713,
+      "areal_smoothing": 0.5854559580038767,
+      "final_projection": 0.0008070830081123859,
+      "total": 0.8152812920161523
+    },
+    "speedup_vs_v030": 1.5099833639775022,
+    "speedup_vs_cat_c": 25.444222649524697
+  },
+  "warp_metal": {
+    "median": 2.42138787501608,
+    "min": 2.2952519999817014,
+    "max": 2.431277374998899,
+    "runs": [
+      2.431277374998899,
+      2.2952519999817014,
+      2.42138787501608
+    ],
+    "timings": {
+      "initial_rotation": 0.3692867910140194,
+      "rotation_point_chunk": 64.0,
+      "rotation_grid_size": 128.0,
+      "target_feature_setup": 0.009422417002497241,
+      "run1_initial_rotation": 0.0,
+      "run1_resampling": 0.03417962498497218,
+      "run1_mapping_setup": 0.006157333991723135,
+      "run1_features_and_sheet": 0.06596262499806471,
+      "run1_dartel": 0.1881871250225231,
+      "run1_solver_iterations_mean": 40.0,
+      "run1_solver_iterations_max": 40.0,
+      "run1_exponentiation": 0.0113974169944413,
+      "run1_apply_warp": 0.019405499973800033,
+      "run1_total": 0.32553199998801574,
+      "run2_initial_rotation": 0.0,
+      "run2_resampling": 0.03378175001125783,
+      "run2_mapping_setup": 0.006213624990778044,
+      "run2_features_and_sheet": 0.06116254098014906,
+      "run2_dartel": 0.15169750101631507,
+      "run2_solver_iterations_mean": 40.0,
+      "run2_solver_iterations_max": 40.0,
+      "run2_exponentiation": 0.008451707981294021,
+      "run2_apply_warp": 0.019366791006177664,
+      "run2_total": 0.28089550000731833,
+      "average_second_run": 0.35559620801359415,
+      "total": 1.5544812500011176
+    },
+    "speedup_vs_v030": 1.2236783832000988,
+    "speedup_vs_cat_c": 16.908484767120637
+  }
+}

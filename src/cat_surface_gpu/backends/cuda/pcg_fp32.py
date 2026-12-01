@@ -1,4 +1,4 @@
-"使用固定工作区将 FP32 PCG 捕获到 CUDA 计算图。"
+"Capture FP32 PCG into a CUDA graph using fixed workspaces."
 
 from functools import lru_cache
 import numpy as np
@@ -88,7 +88,7 @@ _SOURCE = r"""
 
 @lru_cache(maxsize=8)
 def _get_pcg_kernels(device):
-    "按设备缓存矩阵、预条件器和向量更新核。"
+    "Cache matrix, preconditioner, and vector update kernels per device."
     import cupy as cp
 
     module = cp.RawModule(code=_SOURCE, options=("--std=c++11", "--fmad=false"))
@@ -104,7 +104,7 @@ def _get_pcg_kernels(device):
 
 
 class FixedPCG:
-    "使用私有可变输入缓冲，返回与复用工作区独立的结果。"
+    "Use private mutable input buffers and return results independent of reused workspaces."
 
     def __init__(self, shape, mu, identity_weight, iterations):
         import cupy as cp
@@ -130,7 +130,7 @@ class FixedPCG:
         self.dot, self.next_dot, self.denominator, self.step, self.beta = (
             cp.empty((), dtype=cp.float32) for _ in range(5)
         )
-        # 归约临时内存由本图独占，避免内存池复用。
+        # Keep reduction scratch memory exclusive to this graph to prevent memory-pool reuse.
         self.pool = cp.cuda.MemoryPool()
         self.graph = None
 
@@ -154,7 +154,7 @@ class FixedPCG:
         self.cp.sum(self.product, dtype=self.cp.float32, out=output)
 
     def _launch(self):
-        "保留原始乘法、求和、标量除法及 PCG 更新顺序。"
+        "Preserve the original multiplication, summation, scalar division, and PCG update order."
         cp = self.cp
         self.solution.fill(0)
         cp.copyto(self.residual, self.rhs)
@@ -217,7 +217,7 @@ class FixedPCG:
             cp.copyto(self.dot, self.next_dot)
 
     def solve(self, hessian, rhs):
-        "记录固定依赖，每次重放刷新输入并返回独立结果。"
+        "Record fixed dependencies; refresh inputs on each replay and return an independent result."
         cp = self.cp
         cp.copyto(self.hessian, hessian)
         cp.copyto(self.rhs, rhs)
@@ -238,12 +238,12 @@ class FixedPCG:
 
 @lru_cache(maxsize=8)
 def _workspace(device, stream, shape, mu, identity_weight, iterations):
-    "按设备、网格和原始求解参数限制缓存数量。"
+    "Bound cache entries by device, grid shape, and original solver parameters."
     return FixedPCG(shape, mu, identity_weight, iterations)
 
 
 def solve_fixed_pcg(hessian, rhs, mu, identity_weight, iterations):
-    "仅处理无中途收敛检查的固定迭代 CUDA 求解。"
+    "Handle only fixed-iteration CUDA solves without mid-run convergence checks."
     import cupy as cp
 
     return _workspace(

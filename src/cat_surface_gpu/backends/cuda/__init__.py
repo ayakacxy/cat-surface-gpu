@@ -1,1 +1,1 @@
-"""CAT 设备计算后端。"""
+"""CAT CUDA compute backend."""

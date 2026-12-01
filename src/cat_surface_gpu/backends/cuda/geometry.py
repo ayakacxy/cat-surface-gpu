@@ -1,4 +1,4 @@
-"CAT 几何核共享的轻量 CUDA 向量运算。"
+"Lightweight CUDA vector operations shared by CAT geometry kernels."
 
 HEADER = r"""
 struct V3 {

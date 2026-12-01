@@ -1,4 +1,4 @@
-"CAT 正则化双分量膜能系统的 FP32 Metal PCG。"
+"FP32 Metal PCG for the regularized two-component CAT membrane-energy system."
 
 from functools import lru_cache
 
@@ -65,7 +65,7 @@ def _precondition(residual, inverse):
 _REDUCE = r"""
 threadgroup float scratch[4];
 uint lane=thread_position_in_threadgroup.x;
-// Apple Metal 的 SIMD 组包含三十二个线程；一百二十八线程块只需一次屏障。
+// Apple Metal SIMD groups have 32 threads; a 128-thread block needs only one barrier.
 float subtotal=simd_sum(contribution);
 if(lane%32==0)scratch[lane/32]=subtotal;
 threadgroup_barrier(mem_flags::mem_threadgroup);
@@ -148,7 +148,7 @@ def _fixed_solver(iterations):
         dot = mx.sum(rhs * direction)
         groups = (rhs.shape[1] * rhs.shape[2] + 127) // 128
         for index in range(iterations):
-            # 所有线程均参与部分归约，包括尾部线程。
+            # All threads participate in the partial reduction, including tail threads.
             applied, partial = apply(
                 inputs=[direction, hessian, parameters],
                 output_shapes=[rhs.shape, (groups,)],
@@ -192,7 +192,7 @@ def solve_membrane_system_metal(
     relative_tolerance=1e-6,
     check_interval=0,
 ):
-    "在 GPU 上执行固定 PCG 迭代，返回一次 CPU FP64 更新。GPU 运算使用 FP32，外围 CAT 形变运算保持 FP64；非零收敛检查间隔保留显式残差检查。"
+    "Run fixed PCG iterations on GPU and return one CPU FP64 update. GPU arithmetic uses FP32 while outer CAT deformation operations stay in FP64; a nonzero check interval keeps explicit residual checks."
     mx = _mlx()
     rhs = np.ascontiguousarray(right_hand_side, dtype=np.float32)
     hessian = np.ascontiguousarray(hessian, dtype=np.float32)

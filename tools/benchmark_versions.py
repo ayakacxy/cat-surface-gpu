@@ -1,4 +1,4 @@
-"""交错测量两个源码版本的完整 CAT 命令，并保存输入身份与输出差异。"""
+"""Interleave full CAT commands across two source versions, recording input identity and output differences."""
 
 from __future__ import annotations
 
@@ -18,7 +18,7 @@ import numpy as np
 
 
 def compare(first: Path, second: Path) -> dict:
-    """核对拓扑、有限值、退化面和球面角差，不把几何检查当作解剖精度验收。"""
+    """Check topology, finiteness, degenerate faces, and spherical angular differences without treating geometry checks as anatomical accuracy acceptance."""
     a, b = nib.load(first), nib.load(second)
     x, y = [image.agg_data("pointset").astype(np.float64) for image in (a, b)]
     faces = a.agg_data("triangle")
@@ -58,7 +58,7 @@ def compare(first: Path, second: Path) -> dict:
 
 
 def main():
-    """记录空应用缓存首调用，再交错运行已有缓存的新进程命令。"""
+    """Record a cold-cache first invocation, then interleave warm-cache fresh-process commands."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
         "--baseline-source",

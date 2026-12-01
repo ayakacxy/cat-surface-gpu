@@ -1,4 +1,4 @@
-"使用共享内存依赖闭包和 CUDA 计算图执行保序球面平滑。"
+"Execute order-preserving spherical smoothing using shared-memory dependency closures and CUDA graphs."
 
 from functools import lru_cache
 import hashlib
@@ -9,7 +9,7 @@ import numpy as np
 
 
 def enabled():
-    "默认启用已接入优化，允许显式选择原 CUDA 实现做诊断。"
+    "Enable integrated optimizations by default while allowing explicit fallback to the original CUDA implementation for diagnostics."
     value = os.environ.get("CAT_SURFACE_CUDA_OPTIMIZED", "1")
     if value not in ("0", "1"):
         raise ValueError("CAT_SURFACE_CUDA_OPTIMIZED must be 0 or 1")
@@ -73,11 +73,14 @@ extern "C" __global__ void tiled(
      float area=0.5f*sqrtf((x*x+y*y)+z*z);
      area=isfinite(area)?fminf(fmaxf(area,0.0f),1.0f):0.0f;
      total+=area;
-     weighted.x+=area*((a.x+b.x)+c.x)/3.0f;
-     weighted.y+=area*((a.y+b.y)+c.y)/3.0f;
-     weighted.z+=area*((a.z+b.z)+c.z)/3.0f;
+     weighted.x+=area*((a.x+b.x)+c.x);
+     weighted.y+=area*((a.y+b.y)+c.y);
+     weighted.z+=area*((a.z+b.z)+c.z);
     }
-    if(total>0)positions[i]=make_float3(weighted.x/total,weighted.y/total,weighted.z/total);
+    if(total>0){
+     float inv=1.0f/(3.0f*total);
+     positions[i]=make_float3(weighted.x*inv,weighted.y*inv,weighted.z*inv);
+    }
    }
   }
   __syncthreads();
@@ -93,7 +96,7 @@ extern "C" __global__ void tiled(
 
 @lru_cache(maxsize=8)
 def _kernel(device):
-    "按设备编译内核，不以快速数学改变数值语义。"
+    "Compile kernels per device without fast-math changes to numerical semantics."
     import cupy as cp
 
     kernel = cp.RawKernel(_SOURCE, "tiled", options=("--std=c++11", "--fmad=false"))
@@ -102,7 +105,7 @@ def _kernel(device):
 
 
 class TiledPlan:
-    "计划仅保留固定整数表，每次调用单独分配坐标和临时缓冲。"
+    "Plan retains only fixed integer tables; coordinates and scratch buffers are allocated per call."
 
     def __init__(self, faces, topology):
         import cupy as cp
@@ -128,7 +131,7 @@ class TiledPlan:
     def smooth(
         self, points, iterations, *, selected=None, strength=1.0, distance=False
     ):
-        "按批次重放，通过事件衔接调用流与捕获流，无跨线程块屏障。"
+        "Replay in batches, bridging caller and capture streams via events without cross-block barriers."
         import cupy as cp
 
         count = max(0, int(iterations) - 1)
@@ -184,7 +187,7 @@ class TiledPlan:
             if count % 2:
                 step(points, scratch)
                 cp.copyto(points, scratch)
-        # 释放捕获图和私有缓冲前等待完成，包括非默认调用流。
+        # Wait for completion before freeing the captured graph and private buffers, including non-default caller streams.
         stream.synchronize()
 
 
@@ -193,7 +196,7 @@ _PLAN_LOCK = RLock()
 
 
 def get_plan(faces, topology):
-    "按连接关系、颜色顺序和设备限制常驻拓扑缓存数量。"
+    "Bound resident topology cache size by connectivity, color order, and device."
     import cupy as cp
 
     digest = hashlib.sha256()

@@ -1,4 +1,4 @@
-"直接对应官方 CAT type-5 深度特征的表面平滑算子。"
+"Surface smoothing operators matching official CAT type-5 depth features."
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from .topology import SurfaceTopology
 
 
 def build_smoothing_topology(faces: np.ndarray, n_vertices: int) -> SurfaceTopology:
-    "用 CSR 稀疏邻接生成平滑所需的无序邻点表。"
+    "Build unordered neighbor tables for smoothing from CSR sparse adjacency."
 
     from scipy.sparse import csr_matrix
 
@@ -48,7 +48,7 @@ def build_smoothing_topology(faces: np.ndarray, n_vertices: int) -> SurfaceTopol
 def _smoothing_parameters(
     vertices: np.ndarray, faces: np.ndarray, fwhm: float
 ) -> tuple[int, float]:
-    "按官方平均面边长度公式计算迭代次数和高斯带宽。"
+    "Compute iteration count and Gaussian bandwidth from the official mean edge-length formula."
 
     points = np.asarray(vertices, dtype=np.float64)
     triangles = np.asarray(faces, dtype=np.int64)
@@ -65,7 +65,7 @@ def _smoothing_parameters(
 
 
 def _vertex_normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
-    "由有向面法向累加并单位化得到顶点法向。"
+    "Accumulate oriented face normals and normalize to obtain vertex normals."
 
     points = np.asarray(vertices, dtype=np.float32)
     triangles = np.asarray(faces, dtype=np.int64)
@@ -85,7 +85,7 @@ def _vertex_normals(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
 
 @njit(cache=True, parallel=True, fastmath=False)
 def _smooth_positions_cpu_fused(points, neighbours, mask, denominator, iterations):
-    "使用双缓冲同步平滑坐标，避免每轮构造完整邻域数组。"
+    "Synchronously smooth coordinates with double buffering to avoid rebuilding full neighbor arrays per step."
 
     current = points.copy()
     following = np.empty_like(current)
@@ -118,7 +118,7 @@ def _smooth_positions_cpu_fused(points, neighbours, mask, denominator, iteration
 
 @njit(cache=True, parallel=True, fastmath=False)
 def _smooth_values_cpu_fused(values, neighbours, weights, denominator, iterations):
-    "使用固定原始权重和可复用缓冲同步平滑标量。"
+    "Synchronously smooth scalars with fixed original weights and reusable buffers."
 
     current = values.copy()
     following = np.empty_like(current)
@@ -143,7 +143,7 @@ def smooth_positions_cupy(
     *,
     array_module=None,
 ) -> np.ndarray:
-    "复现中心权重 1、邻点权重 1/3 的同步位置平滑。"
+    "Reproduce synchronous position smoothing with center weight 1 and neighbor weight 1/3."
 
     if array_module is None:
         import cupy as cp
@@ -179,7 +179,7 @@ def _smooth_values_cupy(
     *,
     array_module=None,
 ) -> np.ndarray:
-    "按固定原表面边长执行官方高斯热核标量平滑。"
+    "Run official Gaussian heat-kernel scalar smoothing using fixed original surface edge lengths."
 
     if array_module is None:
         import cupy as cp
@@ -218,7 +218,7 @@ def type5_depth_feature_cupy(
     topology: SurfaceTopology | None = None,
     array_module=None,
 ) -> np.ndarray:
-    "计算官方 curvtype=5 的 50 mm 深度、最终平滑和归一化。"
+    "Compute official curvtype=5 50 mm depth, final smoothing, and normalization."
 
     points = np.ascontiguousarray(vertices, dtype=np.float32)
     triangles = np.ascontiguousarray(faces, dtype=np.int32)
@@ -244,7 +244,7 @@ def type5_depth_feature_cupy(
 
 
 def _face_vectors_cupy(points, faces):
-    "按 CAT 面片顺序生成三条有向边。"
+    "Generate three directed edges following CAT face ordering."
 
     triangles = points[faces]
     return (
@@ -255,7 +255,7 @@ def _face_vectors_cupy(points, faces):
 
 
 def _stable_normals_cupy(points, faces, array_module=None):
-    "复现官方 ``stable_normals`` 的角度加权顶点法向。"
+    "Reproduce official ``stable_normals`` angle-weighted vertex normals."
 
     if array_module is None:
         import cupy as cp
@@ -285,7 +285,7 @@ def _stable_normals_cupy(points, faces, array_module=None):
 
 
 def _mixed_voronoi_areas_cupy(points, faces, array_module=None):
-    "复现官方 ``compute_areas(..., lambda=2)`` 的混合面积。"
+    "Reproduce official ``compute_areas(..., lambda=2)`` mixed areas."
 
     if array_module is None:
         import cupy as cp
@@ -325,7 +325,7 @@ def _mixed_voronoi_areas_cupy(points, faces, array_module=None):
 
 
 def _depth_system_entries_cupy(points, faces, areas, alpha, array_module=None):
-    "生成官方 depth-potential 的 ``0.5*L + alpha*diag(area)`` 条目。"
+    "Generate official depth-potential ``0.5*L + alpha*diag(area)`` matrix entries."
 
     if array_module is None:
         import cupy as cp
@@ -365,7 +365,7 @@ def _depth_system_entries_cupy(points, faces, areas, alpha, array_module=None):
 
 @njit(cache=True, fastmath=False)
 def _depth_matvec_cpu_ordered(rows, cols, values, vector, n_points):
-    "按原始顺序累加稀疏项，避免重复索引的 NumPy 调度开销。"
+    "Accumulate sparse entries in original order without NumPy duplicate-index dispatch overhead."
 
     output = np.zeros(n_points, dtype=np.float64)
     for index in range(rows.size):
@@ -374,7 +374,7 @@ def _depth_matvec_cpu_ordered(rows, cols, values, vector, n_points):
 
 
 def _depth_csr_cpu_ordered(rows, cols, values, n_points):
-    "按行稳定分组，保留每行浮点累加顺序。"
+    "Group stably by row to preserve per-row floating-point summation order."
 
     order = np.argsort(rows, kind="stable")
     offsets = np.empty(n_points + 1, dtype=np.int64)
@@ -389,7 +389,7 @@ def _depth_csr_cpu_ordered(rows, cols, values, n_points):
 
 @njit(cache=True, parallel=True, fastmath=False)
 def _depth_matvec_cpu_csr(offsets, cols, values, vector):
-    "各行独立执行保序的 FP64 稀疏乘法。"
+    "Execute order-preserving FP64 sparse matrix-vector multiply independently per row."
 
     n_points = offsets.size - 1
     output = np.empty(n_points, dtype=np.float64)
@@ -402,7 +402,7 @@ def _depth_matvec_cpu_csr(offsets, cols, values, vector):
 
 
 def _depth_matvec_cupy(rows, cols, values, vector, n_points, array_module=None):
-    "执行带重复条目的 GPU 矩阵向量乘。"
+    "Execute GPU matrix-vector multiply with duplicate sparse entries."
 
     if array_module is None:
         import cupy as cp
@@ -428,7 +428,7 @@ def depth_potential_feature_cupy(
     return_raw: bool = False,
     array_module=None,
 ) -> np.ndarray:
-    "计算官方 ``curvtype=1000`` 的 depth-potential 旋转特征。\n\n线性系统仍使用官方 cotangent Laplacian 和混合 Voronoi 面积；求解器\n采用双精度 Jacobi-PCG，保留用户已经确认的 GPU PCG 路线，最后执行\n官方 50 mm heat-kernel 和 min/max 归一化。"
+    "Compute official ``curvtype=1000`` depth-potential rotation features.\n\nThe linear system uses the official cotangent Laplacian and mixed Voronoi areas;\nit is solved with double-precision Jacobi-PCG on the GPU, followed by the\nofficial 50 mm heat-kernel smoothing and min/max normalization."
 
     if array_module is None:
         import cupy as cp

@@ -1,4 +1,4 @@
-"官方 CAT 初始刚体旋转的独立 CuPy 实现。\n\n这里保留当前 CAT-Surface 的三个关键约定：\n\n* 使用 ``rotation_to_matrix`` 的 X/Y/Z 欧拉角和矩阵布局；\n* 用目标球面三角形上的最近点重心插值计算代价；\n* 先执行 46 个固定 seed，再按 C 版本顺序执行 Nelder--Mead。\n\n目标球面的空间索引只构建一次，之后所有角度候选都在 GPU 上批量定位，\n避免为每个 Nelder--Mead 点重新建立 KD-tree 或三角形索引。"
+"Independent CuPy implementation of official CAT initial rigid rotation.\n\nThis preserves three key conventions of CAT-Surface:\n\n* X/Y/Z Euler angles and matrix layout from ``rotation_to_matrix``;\n* Cost computed via closest-point barycentric interpolation on target sphere triangles;\n* 46 fixed seed angles followed by Nelder--Mead in the C implementation's order.\n\nThe target sphere spatial index is built once; all candidate angles are then\nqueried in batches on GPU, avoiding rebuilding a KD-tree or triangle index\nfor each Nelder--Mead evaluation."
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from numba import njit, prange
 
 @njit(cache=True, inline="always")
 def _segment_closest_cpu(qx, qy, qz, ax, ay, az, bx, by, bz):
-    "按原始端点截断规则寻找线段最近点。"
+    "Find the closest point on a line segment using the original endpoint clamping rule."
 
     dx, dy, dz = bx - ax, by - ay, bz - az
     ox, oy, oz = qx - ax, qy - ay, qz - az
@@ -43,7 +43,7 @@ def _rotation_costs_cpu_fused(
     scale,
     grid_size,
 ):
-    "逐点搜索候选面，融合投影、最近边与重心插值。"
+    "Search candidate faces per point, fusing projection, closest edge, and barycentric interpolation."
 
     count_angles, count_points = rotated.shape[:2]
     errors = np.empty((count_angles, count_points), dtype=np.float64)
@@ -166,7 +166,7 @@ def _rotation_costs_cpu_fused(
 
 
 def official_rotation_seed_angles() -> np.ndarray:
-    "返回官方初始旋转搜索的 46 个 seed 角度。"
+    "Return the 46 seed angles for official initial rotation search."
 
     seed0 = (-0.6, -0.3, 0.0, 0.3, 0.6)
     seed12 = (-0.3, 0.0, 0.3)
@@ -178,7 +178,7 @@ def official_rotation_seed_angles() -> np.ndarray:
 
 
 def rotation_matrix_from_angles(angles: np.ndarray) -> np.ndarray:
-    "按官方 ``rotation_to_matrix`` 生成一个行优先三乘三矩阵。"
+    "Build a row-major 3x3 matrix matching official ``rotation_to_matrix``."
 
     alpha, beta, gamma = np.asarray(angles, dtype=np.float64).reshape(3)
     rx = np.asarray(
@@ -223,8 +223,8 @@ def rotation_matrix_from_angles(angles: np.ndarray) -> np.ndarray:
         ),
         dtype=np.float64,
     )
-    # C 源码虽以行优先存储常量数组，但以 i+3*j 访问；保留此索引约定，
-    # 后续 rotate_polygons 按连续三个元素读取。
+    # C source stores the constant array row-major but indexes as i+3*j; preserve this
+    # layout since rotate_polygons subsequently reads three contiguous elements.
     first = np.empty((3, 3), dtype=np.float64)
     result = np.empty((3, 3), dtype=np.float64)
     for i in range(3):
@@ -239,7 +239,7 @@ def rotation_matrix_from_angles(angles: np.ndarray) -> np.ndarray:
 
 
 def rotate_vertices(vertices: np.ndarray, matrix: np.ndarray) -> np.ndarray:
-    "按 CAT 的行公式旋转顶点。"
+    "Rotate vertices using CAT's row formula."
 
     points = np.asarray(vertices, dtype=np.float64)
     result = points @ np.asarray(matrix, dtype=np.float64).T
@@ -252,7 +252,7 @@ def _pack_grid_cells(
     upper: np.ndarray,
     grid_size: int,
 ) -> tuple[np.ndarray, np.ndarray]:
-    "按原始面片/坐标循环顺序把面片压缩到空间网格。"
+    "Pack faces into the spatial grid following the original face/coordinate loop order."
 
     cell_count = int(grid_size) ** 3
     counts = np.zeros(cell_count, dtype=np.int32)
@@ -287,7 +287,7 @@ def _pack_grid_cells(
 
 @dataclass
 class RotationGridIndex:
-    "目标球面三角形的固定空间索引。"
+    "Fixed spatial index for target sphere triangles."
 
     points: np.ndarray
     faces: np.ndarray
@@ -306,19 +306,19 @@ class RotationGridIndex:
         grid_size: int = 128,
         margin: int = 1,
     ) -> "RotationGridIndex":
-        "按目标三角形包围盒建立压缩网格索引。"
+        "Build a compressed grid index from target triangle bounding boxes."
 
         if grid_size < 8 or margin < 0:
-            raise ValueError("grid_size 必须不小于 8，margin 不能为负数")
+            raise ValueError("grid_size must be >= 8 and margin must be non-negative")
         target_points = np.ascontiguousarray(points, dtype=np.float32)
         target_faces = np.ascontiguousarray(faces, dtype=np.int32)
         if target_points.ndim != 2 or target_points.shape[1] != 3:
-            raise ValueError("目标球面顶点必须是 [N,3]")
+            raise ValueError("target sphere vertices must have shape [N, 3]")
         if target_faces.ndim != 2 or target_faces.shape[1] != 3:
-            raise ValueError("目标球面面片必须是 [M,3]")
+            raise ValueError("target sphere faces must have shape [M, 3]")
         scale = float(np.max(np.abs(target_points.astype(np.float64))))
         if not np.isfinite(scale) or scale <= 0.0:
-            raise ValueError("目标球面尺度非法")
+            raise ValueError("invalid target sphere scale")
 
         triangles = target_points[target_faces].astype(np.float64)
         cell_size = 2.0 / float(grid_size)
@@ -329,7 +329,7 @@ class RotationGridIndex:
 
         offsets, packed = _pack_grid_cells(lower, upper, grid_size)
         if packed.size == 0:
-            raise ValueError("目标球面没有覆盖空间网格")
+            raise ValueError("target sphere does not cover the spatial grid")
         return cls(
             points=target_points,
             faces=target_faces,
@@ -344,7 +344,7 @@ class RotationGridIndex:
 
     @property
     def max_candidates(self) -> int:
-        "返回单个空间单元的最大候选面片数。"
+        "Return the maximum number of candidate faces in a single spatial cell."
 
         return int(np.diff(self.offsets).max())
 
@@ -364,7 +364,7 @@ class RotationGridIndex:
         cuda_costs: bool = False,
         metal_costs: bool = False,
     ) -> "RotationSearchResult":
-        "在 GPU 上执行官方 seed 和 Nelder--Mead 搜索。"
+        "Run the official seed and Nelder--Mead search on GPU."
 
         if array_module is None:
             import cupy as cp
@@ -375,19 +375,19 @@ class RotationGridIndex:
         source_map = cp.asarray(np.asarray(source_values, dtype=np.float64))
         target_map = cp.asarray(np.asarray(target_values, dtype=np.float64))
         if source.ndim != 2 or source.shape[1] != 3:
-            raise ValueError("source_points 必须是 [N,3]")
+            raise ValueError("source_points must have shape [N, 3]")
         if source_map.size != source.shape[0]:
-            raise ValueError("source_values 长度与 source_points 不一致")
+            raise ValueError("source_values length does not match source_points")
         if target_map.size != self.points.shape[0]:
-            raise ValueError("target_values 长度与目标球面不一致")
+            raise ValueError("target_values length does not match target sphere")
 
         target_points = cp.asarray(self.points, dtype=cp.float32)
         target_faces = cp.asarray(self.faces, dtype=cp.int32)
         offsets = cp.asarray(self.offsets, dtype=cp.int32)
         candidate_faces = cp.asarray(self.candidate_faces, dtype=cp.int32)
-        # 目标面几何与被试无关；原实现每次代价求值都重算索引、边向量和法向，
-        # 现改为一次 Nelder–Mead 搜索内预先计算并复用，
-        # 同时仍根据输入动态读取目标曲率。
+        # Target face geometry is subject-independent; precompute indices, edge vectors,
+        # and normals once per Nelder-Mead search instead of every cost evaluation,
+        # while still reading target curvature dynamically from input.
         face_triangles = target_points[target_faces]
         face_first = face_triangles[:, 0, :]
         face_second = face_triangles[:, 1, :]
@@ -432,7 +432,7 @@ class RotationGridIndex:
             )
 
         def matrices(angles: cp.ndarray) -> cp.ndarray:
-            "批量生成与官方数组布局一致的旋转矩阵。"
+            "Batch-generate rotation matrices matching the official array layout."
 
             alpha, beta, gamma = angles.T
             zero = cp.zeros_like(alpha)
@@ -479,7 +479,7 @@ class RotationGridIndex:
                 ),
                 axis=1,
             )
-            # C 源码以 i+3*j 访问数组；逐元素乘法保留相同方向。
+            # C source accesses the array as i+3*j; elementwise multiplication preserves the same orientation.
             first = cp.empty_like(rx)
             result = cp.empty_like(rx)
             for row in range(3):
@@ -497,7 +497,7 @@ class RotationGridIndex:
             return result.reshape(-1, 3, 3)
 
         def locate(query: cp.ndarray) -> tuple[cp.ndarray, cp.ndarray]:
-            "定位 [候选数, 点数, 3] 查询并返回面片及重心权重。"
+            "Locate [num_candidates, num_points, 3] queries and return faces and barycentric weights."
 
             scaled = query / scale
             cell = cp.floor((scaled + 1.0) * (self.grid_size / 2.0)).astype(cp.int32)
@@ -632,7 +632,7 @@ class RotationGridIndex:
             return best_face, weights
 
         def costs(angles: cp.ndarray) -> cp.ndarray:
-            "批量计算若干角度的曲率平方误差。"
+            "Batch-compute squared curvature errors for multiple candidate angles."
 
             angle_value = cp.asarray(angles, dtype=cp.float64).reshape(-1, 3)
             matrices_value = matrices(angle_value)
@@ -739,30 +739,59 @@ class RotationGridIndex:
                         lowest = index
                 centroid = cp.sum(cp.delete(simplex, highest, axis=0), axis=0) / 3.0
                 reflected = centroid + (centroid - simplex[highest])
-                reflected_cost = one_cost(reflected)
-                if reflected_cost < float(f_values[lowest].item()):
+                if cuda_evaluator is not None:
+                    # Batch reflection, expansion, and contraction points to cut GPU sync round-trips while keeping trajectory equivalence.
                     expanded = centroid + 2.0 * (reflected - centroid)
-                    expanded_cost = one_cost(expanded)
-                    simplex[highest] = (
-                        expanded if expanded_cost < reflected_cost else reflected
-                    )
-                    f_values[highest] = min(expanded_cost, reflected_cost)
-                elif reflected_cost < float(f_values[second_highest].item()):
-                    simplex[highest] = reflected
-                    f_values[highest] = reflected_cost
-                else:
                     contracted = centroid + 0.5 * (simplex[highest] - centroid)
-                    contracted_cost = one_cost(contracted)
-                    if contracted_cost < float(f_values[highest].item()):
+                    trial_costs = costs(cp.stack((reflected, expanded, contracted)))
+                    reflected_cost = float(trial_costs[0].item())
+                    expanded_cost = float(trial_costs[1].item())
+                    contracted_cost = float(trial_costs[2].item())
+                    if reflected_cost < float(f_values[lowest].item()):
+                        simplex[highest] = (
+                            expanded if expanded_cost < reflected_cost else reflected
+                        )
+                        f_values[highest] = min(expanded_cost, reflected_cost)
+                    elif reflected_cost < float(f_values[second_highest].item()):
+                        simplex[highest] = reflected
+                        f_values[highest] = reflected_cost
+                    elif contracted_cost < float(f_values[highest].item()):
                         simplex[highest] = contracted
                         f_values[highest] = contracted_cost
                     else:
-                        for index in range(4):
-                            if index != lowest:
-                                simplex[index] = simplex[lowest] + 0.5 * (
-                                    simplex[index] - simplex[lowest]
-                                )
-                                f_values[index] = one_cost(simplex[index])
+                        shrink_indices = [i for i in range(4) if i != lowest]
+                        for index in shrink_indices:
+                            simplex[index] = simplex[lowest] + 0.5 * (
+                                simplex[index] - simplex[lowest]
+                            )
+                        shrink_costs = costs(simplex[shrink_indices])
+                        for pos, index in enumerate(shrink_indices):
+                            f_values[index] = float(shrink_costs[pos].item())
+                else:
+                    reflected_cost = one_cost(reflected)
+                    if reflected_cost < float(f_values[lowest].item()):
+                        expanded = centroid + 2.0 * (reflected - centroid)
+                        expanded_cost = one_cost(expanded)
+                        simplex[highest] = (
+                            expanded if expanded_cost < reflected_cost else reflected
+                        )
+                        f_values[highest] = min(expanded_cost, reflected_cost)
+                    elif reflected_cost < float(f_values[second_highest].item()):
+                        simplex[highest] = reflected
+                        f_values[highest] = reflected_cost
+                    else:
+                        contracted = centroid + 0.5 * (simplex[highest] - centroid)
+                        contracted_cost = one_cost(contracted)
+                        if contracted_cost < float(f_values[highest].item()):
+                            simplex[highest] = contracted
+                            f_values[highest] = contracted_cost
+                        else:
+                            for index in range(4):
+                                if index != lowest:
+                                    simplex[index] = simplex[lowest] + 0.5 * (
+                                        simplex[index] - simplex[lowest]
+                                    )
+                                    f_values[index] = one_cost(simplex[index])
                 current_lowest = int(cp.argmin(f_values).item())
                 max_diff = float(
                     cp.max(cp.abs(f_values - f_values[current_lowest])).item()
@@ -788,7 +817,7 @@ class RotationGridIndex:
 
 @dataclass(frozen=True)
 class RotationSearchResult:
-    "保存初始旋转搜索结果及诊断量。"
+    "Store initial rotation search result and diagnostics."
 
     seed_angle: np.ndarray
     seed_cost: float
@@ -803,7 +832,7 @@ def average_xz_sphere(
     x_surface: np.ndarray,
     z_surface: np.ndarray,
 ) -> np.ndarray:
-    "复现官方 ``average_xz_surf`` 的逐点加权单位化。"
+    "Reproduce pointwise weighted normalization from official ``average_xz_surf``."
 
     x_value = np.asarray(x_surface, dtype=np.float64)
     z_value = np.asarray(z_surface, dtype=np.float64)

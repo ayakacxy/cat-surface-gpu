@@ -1,4 +1,4 @@
-"融合 FP32 旋转与最近面代价，同时保留 CPU 搜索控制。"
+"Fuse FP32 rotation and closest-face cost while keeping search control on CPU."
 
 from functools import lru_cache
 import numpy as np
@@ -26,7 +26,7 @@ float q[3];for(int axis=0;axis<3;++axis)q[axis]=(p0*matrices[angle*9+axis*3]+p1*
     int iy=min(grid-1,max(0,(int)floor((q[1]/scale+1.0f)*(grid/2.0f))));
     int iz=min(grid-1,max(0,(int)floor((q[2]/scale+1.0f)*(grid/2.0f))));
     int cell=ix+grid*(iy+grid*iz),begin=offsets[cell],end=offsets[cell+1];
-    // 空单元保留原始候选选择规则。
+    // Preserve original candidate selection rule for empty cells.
     if(end==begin)end=begin+1;
     float best_distance=__int_as_float(0x7f800000),best_point[3]={};int best_face=-1;
     for(int pos=begin;pos<end;++pos) {
@@ -87,14 +87,14 @@ float q[3];for(int axis=0;axis<3;++axis)q[axis]=(p0*matrices[angle*9+axis*3]+p1*
 
 @lru_cache(maxsize=8)
 def _kernel(device):
-    "按设备缓存融合旋转代价核。"
+    "Cache fused rotation cost kernel per device."
     import cupy as cp
 
     return cp.RawKernel(_SOURCE, "costs", options=("--std=c++11", "--fmad=false"))
 
 
 class RotationCosts:
-    "搜索期间将固定点、特征、面和索引保留在 GPU。"
+    "Keep fixed points, features, faces, and spatial index on GPU during search."
 
     def __init__(
         self,

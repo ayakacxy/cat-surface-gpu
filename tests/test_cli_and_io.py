@@ -1,4 +1,4 @@
-"""文件读写、命令行检查及独立运行依赖的回归测试。"""
+"""Regression tests for file I/O, CLI validation, and standalone runtime dependencies."""
 
 import ast
 from contextlib import nullcontext
@@ -85,24 +85,24 @@ def test_invalid_sphere_stage_is_rejected(stop_at):
 
 def test_fractional_faces_are_rejected():
     vertices, faces = create_icosphere(0)
-    with pytest.raises(ValueError, match="整数"):
+    with pytest.raises(ValueError, match="integers"):
         GiftiSurface(vertices, faces.astype(float) + 0.5)
 
 
 def test_zero_area_faces_are_rejected_before_cuda():
-    """不同顶点编号但坐标重合也必须作为退化网格拒绝。"""
+    """Distinct vertex indices with coincident coordinates must still be rejected as a degenerate mesh."""
 
     from cat_surface_gpu.surf2sphere import surf_to_sphere_cupy
 
     vertices, faces = create_icosphere(0)
     vertices[:] = [1.0, 0.0, 0.0]
-    with pytest.raises(ValueError, match="20 个面积为零"):
+    with pytest.raises(ValueError, match="20 with zero area"):
         surf_to_sphere_cupy(vertices, faces)
 
 
 def test_warp_api_checks_paired_vertex_count_before_cuda():
     vertices, faces = create_icosphere(0)
-    with pytest.raises(ValueError, match="数量"):
+    with pytest.raises(ValueError, match="vertex count"):
         surfwarp_cupy(
             vertices,
             np.concatenate((vertices, vertices[:1])),
@@ -118,7 +118,7 @@ def test_warp_cli_rejects_mismatched_faces_before_cuda(tmp_path, monkeypatch, ca
     save_gifti_surface(GiftiSurface(vertices, faces[::-1]), paths["source.sphere"])
 
     def unexpected_device(name):
-        raise AssertionError("不应在网格校验前访问 CUDA")
+        raise AssertionError("CUDA must not be accessed before mesh validation")
 
     monkeypatch.setattr(cli, "_cuda_device", unexpected_device)
     with pytest.raises(SystemExit) as error:
@@ -137,7 +137,7 @@ def test_warp_cli_rejects_mismatched_faces_before_cuda(tmp_path, monkeypatch, ca
             ]
         )
     assert error.value.code == 2
-    assert "三角形编号或顺序不一致" in capsys.readouterr().err
+    assert "mismatched triangle indices or order" in capsys.readouterr().err
 
 
 def test_sphere_cli_preserves_faces_and_reports_progress(tmp_path, monkeypatch, capsys):
@@ -177,7 +177,7 @@ def test_sphere_cli_preserves_faces_and_reports_progress(tmp_path, monkeypatch, 
 def test_sphere_cli_rejects_degenerate_output_without_writing(
     tmp_path, monkeypatch, capsys
 ):
-    """有限坐标和相同半径不足以构成可用球面，不得写出退化结果。"""
+    """Finite coordinates and uniform radius are insufficient for a valid sphere; do not write degenerate output."""
 
     vertices, _, paths = _surface_files(tmp_path)
     output = tmp_path / "invalid.gii"
@@ -197,7 +197,7 @@ def test_sphere_cli_rejects_degenerate_output_without_writing(
             ]
         )
     assert error.value.code == 2
-    assert "面积为零" in capsys.readouterr().err
+    assert "zero area" in capsys.readouterr().err
     assert not output.exists()
 
 

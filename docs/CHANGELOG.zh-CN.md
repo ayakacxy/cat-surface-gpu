@@ -2,6 +2,19 @@
 
 [English](CHANGELOG.md) · [简体中文](CHANGELOG.zh-CN.md)
 
+## [0.4.0] - 2026-12-01
+
+### 改进
+
+- 优化 Metal 球面膨胀内核：使用 `packed_float3` 压缩共享内存、线程组调整为 96、将 `/ 3.0f` 移出内层循环并提升批步长至 500（Apple M5 端到端由 2.183 s 降至 1.446 s）。
+- 优化 CUDA 分块面积平滑内层循环算术（将 `/ 3.0f` 移出内层循环）。
+- 在初始旋转与主配准阶段之间复用源/目标重采样拓扑、目标重采样器和平滑拓扑，并为全部后端启用二进制拓扑缓存。
+- 在 GPU 初始旋转中引入 Nelder–Mead 批量预计算、Metal 核内 `simd_sum` 融合归约及 `128³` 空间索引网格。
+- 移除命令行配对校验中冗余的 `SurfaceTopology` 构建，并优化 `GiftiSurface` 退化面校验路径。
+- 将 `src/`、`scripts/`、`tools/` 和 `tests/` 中的全部注释、docstring 及报错/日志统一为英文。
+
+[版本说明](RELEASE_v0.4.0.zh-CN.md) · [性能报告](BENCHMARKS_v0.4.0.zh-CN.md)
+
 ## [0.3.0] - 2026-10-18
 
 ### 新增
@@ -53,6 +66,7 @@
 
 [版本说明](RELEASE_v0.1.0.zh-CN.md) · [性能报告](BENCHMARKS.zh-CN.md)
 
+[0.4.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.4.0
 [0.3.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.2.0
 [0.1.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.1.0

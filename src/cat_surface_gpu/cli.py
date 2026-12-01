@@ -1,4 +1,4 @@
-"""独立 Python/CuPy 球面生成和配准命令行。"""
+"""Standalone Python/CuPy CLI for sphere generation and registration."""
 
 from __future__ import annotations
 
@@ -15,6 +15,7 @@ import numpy as np
 from . import __version__
 from .io import GiftiSurface, load_gifti_surface, save_gifti_surface
 from .parameters import Surf2SphereParameters, SurfWarpParameters
+from .resampling import build_resampling_topology
 from .surf2sphere import surf_to_sphere_cupy, surf_to_sphere
 from .runtime import resolve_device, host_device_context
 from .surfwarp import surfwarp_cupy
@@ -22,7 +23,7 @@ from .templates import fixed_surface_topology
 
 
 def _common_options(parser: argparse.ArgumentParser) -> None:
-    """添加两个入口共用的运行选项。"""
+    """Add runtime options shared by both entry points."""
 
     parser.add_argument(
         "--device", default="cuda", help="Device: auto, cpu, metal, cuda or cuda:N"
@@ -37,42 +38,42 @@ def _common_options(parser: argparse.ArgumentParser) -> None:
 
 
 def _cuda_device(name: str):
-    """仅选择真实 CUDA 设备；依赖或设备缺失时明确报错。"""
+    """Select a real CUDA device only; raise a clear error if dependencies or devices are missing."""
 
     match = re.fullmatch(r"cuda(?::(\d+))?", name)
     if match is None:
-        raise ValueError("完整球面流程需要 CUDA；--device 应为 cuda 或 cuda:N")
+        raise ValueError("Full spherical pipeline requires CUDA; --device must be cuda or cuda:N")
     try:
         import cupy as cp
     except ImportError as error:
-        raise RuntimeError("CuPy 未安装；请安装与本机 CUDA 匹配的 CuPy 包") from error
+        raise RuntimeError("CuPy is not installed; install a CuPy package matching local CUDA") from error
     device_id = int(match.group(1) or 0)
     try:
         count = cp.cuda.runtime.getDeviceCount()
     except cp.cuda.runtime.CUDARuntimeError as error:
-        raise RuntimeError(f"CUDA 无法初始化：{error}") from error
+        raise RuntimeError(f"Failed to initialize CUDA: {error}") from error
     if device_id >= count:
-        raise ValueError(f"CUDA 设备 {device_id} 不存在；检测到 {count} 个设备")
+        raise ValueError(f"CUDA device {device_id} does not exist; detected {count} device(s)")
     return cp.cuda.Device(device_id)
 
 
 def _setup(args, input_paths: tuple[Path, ...], output: Path):
-    """检查路径、线程数，并创建进度输出函数。"""
+    """Validate paths and thread count, and create a progress reporting function."""
 
     from numba import config, set_num_threads
 
     if not 1 <= args.threads <= min(8, config.NUMBA_NUM_THREADS):
         raise ValueError(
-            f"--threads 必须在 1 到 {min(8, config.NUMBA_NUM_THREADS)} 之间"
+            f"--threads must be between 1 and {min(8, config.NUMBA_NUM_THREADS)}"
         )
     set_num_threads(args.threads)
     for path in input_paths:
         if not path.is_file():
-            raise ValueError(f"输入文件不存在：{path}")
+            raise ValueError(f"Input file does not exist: {path}")
         if path.resolve() == output.resolve():
-            raise ValueError("输出文件不能覆盖输入文件")
+            raise ValueError("Output file cannot overwrite an input file")
     if output.suffix != ".gii":
-        raise ValueError("输出文件必须使用 .gii 扩展名")
+        raise ValueError("Output file must use the .gii extension")
 
     def progress(message: str) -> None:
         if not args.quiet:
@@ -82,20 +83,20 @@ def _setup(args, input_paths: tuple[Path, ...], output: Path):
 
 
 def _paired_surfaces(surface_path: Path, sphere_path: Path, name: str):
-    """检查解剖表面及对应球面的顶点和三角形编号。"""
+    """Validate paired anatomical and spherical meshes and warm the resampling topology cache."""
 
     surface = load_gifti_surface(surface_path)
     sphere = load_gifti_surface(sphere_path)
     if surface.vertices.shape != sphere.vertices.shape:
-        raise ValueError(f"{name} 表面和球面的顶点数量不一致")
+        raise ValueError(f"{name} surface and sphere have mismatched vertex counts")
     if not np.array_equal(surface.faces, sphere.faces):
-        raise ValueError(f"{name} 表面和球面的三角形编号或顺序不一致")
-    fixed_surface_topology(surface.faces, len(surface.vertices))
+        raise ValueError(f"{name} surface and sphere have mismatched triangle indices or order")
+    build_resampling_topology(surface.faces, len(surface.vertices), binary_cache=True)
     return surface, sphere
 
 
 def surf2sphere_main(argv: list[str] | None = None) -> int:
-    """从 GIFTI 解剖表面生成球面；默认执行全部阶段。"""
+    """Generate a sphere from an anatomical GIFTI surface; runs all stages by default."""
 
     parser = argparse.ArgumentParser(
         description="Generate a GIFTI sphere with Python/CuPy."
@@ -161,7 +162,7 @@ def surf2sphere_main(argv: list[str] | None = None) -> int:
 
 
 def surfwarp_main(argv: list[str] | None = None) -> int:
-    """将源球面配准到目标球面，并保存源顶点顺序。"""
+    """Register a source sphere to a target sphere while preserving source vertex order."""
 
     parser = argparse.ArgumentParser(
         description="Register GIFTI surfaces with Python/CuPy DARTEL."

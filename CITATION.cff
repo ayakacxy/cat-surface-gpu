@@ -2,8 +2,8 @@ cff-version: 1.2.0
 message: "If you use CAT-Surface GPU, please cite this software and the upstream CAT-Surface and SimNIBS projects."
 title: "CAT-Surface GPU"
 type: software
-version: 0.3.0
-date-released: 2026-10-18
+version: 0.4.0
+date-released: 2026-12-01
 authors:
   - name: ayakacxy
 repository-code: "https://github.com/ayakacxy/cat-surface-gpu"
@@ -14,6 +14,8 @@ keywords:
   - cortical surface registration
   - CUDA
   - CuPy
+  - Metal
+  - MLX
   - Numba
   - SimNIBS
 references:

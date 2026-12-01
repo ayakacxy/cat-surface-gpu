@@ -12,7 +12,7 @@ Python implementations of `CAT_Surf2Sphere` and `CAT_SurfWarp` for CPU, CUDA, an
 [![CUDA / Metal](https://img.shields.io/badge/GPU-CUDA%20%7C%20Metal-76B900.svg)](docs/IMPLEMENTATION.md)
 [![Linux / Windows / macOS](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey.svg)](docs/IMPLEMENTATION.md)
 
-[简体中文](README.zh-CN.md) · [Documentation](docs/README.md) · [Benchmarks](docs/BENCHMARKS_v0.3.0.md) · [Build from source](docs/BUILDING.md) · [Upstream credits](THIRD_PARTY_NOTICES.md)
+[简体中文](README.zh-CN.md) · [Documentation](docs/README.md) · [Benchmarks](docs/BENCHMARKS_v0.4.0.md) · [Build from source](docs/BUILDING.md) · [Upstream credits](THIRD_PARTY_NOTICES.md)
 
 ⚡ **GPU-accelerated** · 🧠 **Surface registration** · 🖥️ **Cross-platform** · 📦 **Python package**
 
@@ -33,9 +33,9 @@ End-to-end single-hemisphere CLI runtimes on 163,842-vertex `fsaverage` meshes (
 | Linux (Xeon Gold 6230 + RTX 2080 Ti) | **CUDA (CuPy)** | **2.612 s** | **4.983 s** | **83.0× / 36.6×** |
 | macOS (Apple M5) | CAT-Surface C CPU | 36.785 s | 40.942 s | 1.0× |
 | macOS (Apple M5) | **CPU (Numba)** | **10.511 s** | **11.076 s** | **3.5× / 3.7×** |
-| macOS (Apple M5) | **Metal (MLX)** | **2.183 s** | **2.963 s** | **16.9× / 13.8×** |
+| macOS (Apple M5) | **Metal (MLX)** | **1.446 s** | **2.421 s** | **25.4× / 16.9×** |
 
-Values are medians across three fresh-process runs with warm caches, covering Python startup, GIFTI reading, computation, and compressed GIFTI output. Upstream CAT-Surface uses FMG for registration, whereas `cat-surface-gpu` defaults to 40-iteration PCG (FMG is also available on CPU and CUDA). Full methodology, cold-start timings, and numerical comparisons are in the [v0.3.0 benchmark report](docs/BENCHMARKS_v0.3.0.md).
+Values are medians across three fresh-process runs with warm caches, covering Python startup, GIFTI reading, computation, and compressed GIFTI output. Upstream CAT-Surface uses FMG for registration, whereas `cat-surface-gpu` defaults to 40-iteration PCG (FMG is also available on CPU and CUDA). Full methodology, cold-start timings, and numerical comparisons are in the [v0.4.0 benchmark report](docs/BENCHMARKS_v0.4.0.md).
 
 ## 🧩 Requirements
 
@@ -143,7 +143,7 @@ docs/                         Guides, benchmarks, and release notes
 
 - [Documentation index](docs/README.md)
 - [Implementation and Python API](docs/IMPLEMENTATION.md)
-- [Benchmarks](docs/BENCHMARKS_v0.3.0.md) and [Reproducibility](docs/REPRODUCIBILITY.md)
+- [Benchmarks](docs/BENCHMARKS_v0.4.0.md) and [Reproducibility](docs/REPRODUCIBILITY.md)
 - [Migration guide](docs/MIGRATION.md) and [Changelog](docs/CHANGELOG.md)
 - [Contributing](docs/CONTRIBUTING.md), [Support](docs/SUPPORT.md), and [Security](docs/SECURITY.md)
 

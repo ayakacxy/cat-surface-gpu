@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""检查源码和发布包，确保新版不依赖 CAT 外部程序。"""
+"""Inspect source tree and release packages to ensure no dependency on external CAT binaries."""
 
 from __future__ import annotations
 
@@ -13,7 +13,7 @@ FORBIDDEN_IMPORTS = {"simnibs", "torch", "triton", "subprocess", "ctypes", "flas
 
 
 def check_source(root: Path) -> None:
-    """静态检查导入和语法，不运行 GPU，也不产生字节码缓存。"""
+    """Statically verify imports and syntax without running GPU code or creating bytecode caches."""
     for path in sorted((root / "src" / "cat_surface_gpu").rglob("*.py")):
         tree = ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
         for node in ast.walk(tree):
@@ -31,7 +31,7 @@ def check_source(root: Path) -> None:
 
 
 def check_wheel(path: Path, version: str) -> None:
-    """确认 wheel 为纯 Python 分发，包含许可和两条命令。"""
+    """Verify that the wheel is a pure-Python distribution containing the license and both CLI entry points."""
     if not path.name.endswith("-py3-none-any.whl"):
         raise RuntimeError(f"Expected a pure Python wheel: {path.name}")
     with zipfile.ZipFile(path) as archive:
@@ -69,7 +69,7 @@ def check_wheel(path: Path, version: str) -> None:
 
 
 def main() -> int:
-    """校验源码以及可选 wheel。"""
+    """Validate the source tree and an optional wheel."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--wheel", type=Path)
     args = parser.parse_args()

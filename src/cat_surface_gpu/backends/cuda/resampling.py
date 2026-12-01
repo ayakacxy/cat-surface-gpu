@@ -1,4 +1,4 @@
-"使用空间桶和四个最近邻建立 CUDA 球面采样模板。"
+"Build CUDA spherical resampling stencils using spatial buckets and four nearest neighbors."
 
 from functools import lru_cache
 import numpy as np
@@ -50,7 +50,7 @@ for(int radius=0;radius<g;++radius){
   if(lo[axis]>0)bound=min(bound,q[axis]-(origin[axis]+float(lo[axis])*cell));
   if(hi[axis]<g-1)bound=min(bound,origin[axis]+float(hi[axis]+1)*cell-q[axis]);
  }
- // 边界距离采用保守余量，避免 FP32 舍入导致提前终止。
+ // Use a conservative margin on boundary distance to avoid early termination from FP32 rounding.
  bound=max(0.0f,bound-2e-6f*max(1.0f,cell*64));
  if(ids[3]>=0 && bound*bound>best[3])break;
 }
@@ -93,7 +93,7 @@ def _pack(cells):
 
 @lru_cache(maxsize=8)
 def _kernels(device):
-    "按设备编译最近点和三角形投影核。"
+    "Compile nearest-point and triangle projection kernels per device."
     import cupy as cp
 
     module = cp.RawModule(
@@ -103,7 +103,7 @@ def _kernels(device):
 
 
 def build_stencil(source, faces, target, topology=None):
-    "索引当前坐标，仅复用固定整数拓扑。"
+    "Index current coordinates while reusing only fixed integer topology."
     import cupy as cp
     from cat_surface_gpu.resampling import ResamplingStencil, build_resampling_topology
 

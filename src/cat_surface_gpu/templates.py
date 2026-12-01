@@ -1,4 +1,4 @@
-"按内容寻址缓存固定 CAT 目标的二进制准备结果。"
+"Content-addressed binary cache for fixed CAT target preparation results."
 
 from __future__ import annotations
 
@@ -22,7 +22,7 @@ _INCIDENCE_CACHE = {}
 
 @lru_cache(maxsize=4)
 def _implementation_digest(backend="cpu") -> bytes:
-    "实现或数值依赖变化时使目标准备缓存失效。"
+    "Invalidate target preparation cache when implementation or numerical dependencies change."
     root = Path(__file__).parent
     digest = hashlib.sha256(b"cat-target-platform-v3" + backend.encode())
     for path in sorted(root.rglob("*.py")):
@@ -49,7 +49,7 @@ def _implementation_digest(backend="cpu") -> bytes:
 
 
 def _cached_arrays(kind, inputs, build, validate, *, backend="cpu"):
-    "读取并验证缓存或原子重建；不缓存被试配准结果。"
+    "Read and validate cache or rebuild atomically; never cache subject registration results."
     digest = hashlib.sha256(_implementation_digest(backend) + kind.encode())
     for value in inputs:
         array = np.ascontiguousarray(value)
@@ -75,7 +75,7 @@ def _cached_arrays(kind, inputs, build, validate, *, backend="cpu"):
             dir=destination.parent, suffix=".npz", delete=False
         ) as stream:
             temporary = Path(stream.name)
-            # ZIP_STORED 保存原始 NPY 数组，复用时无需文本解析或解压。
+            # Store raw NPY arrays with ZIP_STORED so reuse avoids text parsing or decompression.
             np.savez(stream, *arrays)
         os.replace(temporary, destination)
     finally:
@@ -85,7 +85,7 @@ def _cached_arrays(kind, inputs, build, validate, *, backend="cpu"):
 
 
 def load_template_geometry(path):
-    "仅解码一次固定模板几何，保留原始压缩 GIFTI。"
+    "Decode fixed template geometry once while preserving the original compressed GIFTI."
     from .io import GiftiSurface, load_gifti_surface
 
     path = Path(path)
@@ -110,7 +110,7 @@ def load_template_geometry(path):
 
 
 def target_features(kind, vertices, faces, fwhms, build, *, backend="cupy"):
-    "按几何、尺度和数值后端标识复用固定目标特征。"
+    "Reuse fixed target features keyed by geometry, scale, and numerical backend tag."
     if kind not in ("depth", "type5"):
         raise ValueError("Unsupported CAT target feature kind")
     scales = np.asarray(fwhms, dtype=np.float64)
@@ -132,7 +132,7 @@ def target_features(kind, vertices, faces, fwhms, build, *, backend="cupy"):
 
 
 def fixed_surface_topology(faces, n_vertices):
-    "复用固定粗模板已验证的整数邻环与颜色组。"
+    "Reuse verified integer neighbor rings and color groups for the fixed coarse template."
     from .topology import SurfaceTopology, build_surface_topology
 
     def validate(arrays):
@@ -185,7 +185,7 @@ def fixed_surface_topology(faces, n_vertices):
 
 
 def fixed_resampling_topology(faces, n_vertices):
-    "在连接关系相同的被试间复用整数关联表。"
+    "Reuse integer incidence tables across subjects sharing identical connectivity."
     from .resampling import ResamplingTopology, build_resampling_topology
 
     faces = np.ascontiguousarray(faces, dtype=np.int32)
@@ -233,7 +233,7 @@ def fixed_resampling_topology(faces, n_vertices):
 
 
 def fixed_metal_tables(faces, topology):
-    "复用整数依赖分块和邻环，不保存被试坐标。"
+    "Reuse integer dependency tiles and neighbor rings without storing subject coordinates."
     from .backends.metal.surf2sphere import _make_tables, _pack_rings
 
     def build():
@@ -298,7 +298,7 @@ def fixed_metal_tables(faces, topology):
 
 
 def fixed_dependency_tables(faces, topology):
-    "缓存闭合依赖表，验证索引边界和输出顶点的唯一归属。"
+    "Cache closed dependency tables, validating index bounds and unique ownership of output vertices."
     from cat_surface_gpu.backends.cuda.dependency_tiles import _make_tables, _pack_rings
 
     def build():

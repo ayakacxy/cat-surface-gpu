@@ -1,4 +1,4 @@
-"Metal 上的有界网格最近顶点查询和重心插值模板。"
+"Bounded-grid nearest-vertex search and barycentric interpolation stencil on Metal."
 
 from functools import lru_cache
 import numpy as np
@@ -29,7 +29,7 @@ for(int radius=0;radius<g;++radius){
   if(lo[axis]>0)bound=min(bound,q[axis]-(origin[axis]+float(lo[axis])*cell));
   if(hi[axis]<g-1)bound=min(bound,origin[axis]+float(hi[axis]+1)*cell-q[axis]);
  }
- // 桶边界保留保守 FP32 余量。
+ // Keep a conservative FP32 margin on bucket boundaries.
  bound=max(0.0f,bound-2e-6f*max(1.0f,cell*64));
  if(ids[3]>=0 && bound*bound>best[3])break;
 }

@@ -1,4 +1,4 @@
-"保留 FP64 CAT 几何装配，采用平衡化 FP32 求解和批量扩散。"
+"Keep FP64 CAT geometry assembly while using equilibrated FP32 solves and batched diffusion."
 
 from functools import lru_cache
 import numpy as np
@@ -33,7 +33,7 @@ extern "C" __global__ void cg_direction(float* direction,const float* residual,
 
 @lru_cache(maxsize=8)
 def _kernels(device):
-    "捕获计算图前编译内核。"
+    "Compile kernels before capturing the CUDA graph."
     import cupy as cp
 
     module = cp.RawModule(code=_SOURCE, options=("--std=c++11", "--fmad=false"))
@@ -44,7 +44,7 @@ def _kernels(device):
 
 
 def smooth(values, neighbours, weights, iterations):
-    "通过增量扩散和双缓冲图重放精确保留常量场。"
+    "Preserve constant fields exactly via incremental diffusion and double-buffered graph replay."
     import cupy as cp
 
     values = np.ascontiguousarray(values, np.float32)
@@ -114,7 +114,7 @@ def smooth(values, neighbours, weights, iterations):
 
 
 def solve_depth(system, rhs, max_iterations=1000, *, diagnostics=None):
-    "平衡稀疏系统，每五十步检查真实残差，并在结束时检查原始 FP64 系统。"
+    "Equilibrate the sparse system, check the true residual every 50 steps, and verify against the original FP64 system at completion."
     import cupy as cp
 
     rhs = np.asarray(rhs, np.float64)
@@ -179,7 +179,7 @@ def solve_depth(system, rhs, max_iterations=1000, *, diagnostics=None):
             )
             cp.copyto(rho, next_rho)
 
-        # 先预热归约核，再在捕获前恢复输入。
+        # Warm up reduction kernels first, then restore input before capture.
         step()
         solution.fill(0)
         cp.copyto(residual, b)
@@ -237,7 +237,7 @@ def smooth_values(vertices, faces, values, topology, fwhm):
 
 
 def type5_depth_features(vertices, faces, fwhms, topology):
-    "仅构建一次原始深度场并跨平滑尺度复用。"
+    "Build the raw depth field once and reuse it across smoothing scales."
     from cat_surface_gpu.features import _smoothing_parameters, _vertex_normals
 
     points = np.ascontiguousarray(vertices, np.float32)
@@ -264,7 +264,7 @@ def type5_depth_features(vertices, faces, fwhms, topology):
 
 
 def depth_potential_feature(vertices, faces, fwhm=50.0, *, topology, alpha=0.001):
-    "保留 FP64 几何装配，针对原始系统验证 CUDA FP32 解。"
+    "Keep FP64 geometry assembly and validate the CUDA FP32 solution against the original system."
     from scipy.sparse import csr_matrix
     from cat_surface_gpu.features import (
         _mixed_voronoi_areas_cupy,

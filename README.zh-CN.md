@@ -12,7 +12,7 @@
 [![CUDA / Metal](https://img.shields.io/badge/GPU-CUDA%20%7C%20Metal-76B900.svg)](docs/IMPLEMENTATION.zh-CN.md)
 [![Linux / Windows / macOS](https://img.shields.io/badge/platform-Linux%20%7C%20Windows%20%7C%20macOS-lightgrey.svg)](docs/IMPLEMENTATION.zh-CN.md)
 
-[English](README.md) · [文档目录](docs/README.zh-CN.md) · [性能报告](docs/BENCHMARKS_v0.3.0.zh-CN.md) · [源码构建](docs/BUILDING.zh-CN.md) · [上游致谢](THIRD_PARTY_NOTICES.zh-CN.md)
+[English](README.md) · [文档目录](docs/README.zh-CN.md) · [性能报告](docs/BENCHMARKS_v0.4.0.zh-CN.md) · [源码构建](docs/BUILDING.zh-CN.md) · [上游致谢](THIRD_PARTY_NOTICES.zh-CN.md)
 
 ⚡ **GPU 加速** · 🧠 **皮层曲面配准** · 🖥️ **跨平台** · 📦 **纯 Python 分发**
 
@@ -33,9 +33,9 @@ CAT-Surface GPU 是一个面向 GIFTI 皮层表面网格的独立 Python 软件�
 | Linux（Xeon Gold 6230 + RTX 2080 Ti） | **CUDA（CuPy）** | **2.612 s** | **4.983 s** | **83.0× / 36.6×** |
 | macOS（Apple M5） | CAT-Surface C CPU | 36.785 s | 40.942 s | 1.0× |
 | macOS（Apple M5） | **CPU（Numba）** | **10.511 s** | **11.076 s** | **3.5× / 3.7×** |
-| macOS（Apple M5） | **Metal（MLX）** | **2.183 s** | **2.963 s** | **16.9× / 13.8×** |
+| macOS（Apple M5） | **Metal（MLX）** | **1.446 s** | **2.421 s** | **25.4× / 16.9×** |
 
-以上均为缓存就绪后三次独立进程运行的中位数，涵盖 Python 启动、GIFTI 读取、计算及压缩写出。上游 CAT-Surface 配准使用 FMG 求解器，本项目默认采用 40 次迭代的 PCG（CPU 与 CUDA 后端同样支持 FMG）。完整的测试环境、冷启动耗时与数值一致性对比见 [v0.3.0 性能报告](docs/BENCHMARKS_v0.3.0.zh-CN.md)。
+以上均为缓存就绪后三次独立进程运行的中位数，涵盖 Python 启动、GIFTI 读取、计算及压缩写出。上游 CAT-Surface 配准使用 FMG 求解器，本项目默认采用 40 次迭代的 PCG（CPU 与 CUDA 后端同样支持 FMG）。完整的测试环境、冷启动耗时与数值一致性对比见 [v0.4.0 性能报告](docs/BENCHMARKS_v0.4.0.zh-CN.md)。
 
 ## 🧩 环境要求
 
@@ -143,7 +143,7 @@ docs/                         使用指南、性能报告与版本说明
 
 - [文档目录](docs/README.zh-CN.md)
 - [实现说明与 Python 接口](docs/IMPLEMENTATION.zh-CN.md)
-- [性能报告](docs/BENCHMARKS_v0.3.0.zh-CN.md)与[复现指南](docs/REPRODUCIBILITY.zh-CN.md)
+- [性能报告](docs/BENCHMARKS_v0.4.0.zh-CN.md)与[复现指南](docs/REPRODUCIBILITY.zh-CN.md)
 - [迁移指南](docs/MIGRATION.zh-CN.md)与[更新日志](docs/CHANGELOG.zh-CN.md)
 - [参与贡献](docs/CONTRIBUTING.zh-CN.md)、[使用支持](docs/SUPPORT.zh-CN.md)与[安全政策](docs/SECURITY.zh-CN.md)
 

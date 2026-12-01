@@ -1,4 +1,4 @@
-"""球面特征与官方 512×256 DARTEL sheet 之间的映射。"""
+"""Mapping between spherical features and the official 512x256 DARTEL sheet."""
 
 from __future__ import annotations
 
@@ -16,7 +16,7 @@ from .resampling import (
 
 @dataclass(frozen=True)
 class SphereSheetMapping:
-    """保存固定球面到固定 sheet 像素中心的可复用插值表。"""
+    """Store a reusable interpolation table from a fixed sphere to fixed sheet pixel centers."""
 
     faces: np.ndarray
     stencil: ResamplingStencil
@@ -24,7 +24,7 @@ class SphereSheetMapping:
 
 
 def sheet_unit_points(shape: tuple[int, int] = (512, 256)) -> np.ndarray:
-    """按官方像素中心 UV 约定生成单位球查询点。"""
+    """Generate unit-sphere query points using the official pixel-center UV convention."""
 
     width, height = map(int, shape)
     x = (np.arange(width, dtype=np.float64) + 0.5) / width
@@ -48,7 +48,7 @@ def build_sphere_sheet_mapping(
     faces: np.ndarray,
     shape: tuple[int, int] = (512, 256),
 ) -> SphereSheetMapping:
-    """为固定球面一次性建立最近三角形和重心权重。"""
+    """Build closest triangles and barycentric weights once for a fixed sphere."""
 
     sphere = np.asarray(sphere_vertices, dtype=np.float64)
     lengths = np.linalg.norm(sphere, axis=1)
@@ -72,7 +72,7 @@ def apply_sphere_sheet_mapping(
     mapping: SphereSheetMapping,
     values: np.ndarray,
 ) -> np.ndarray:
-    """使用预构建映射插值并按官方方式归一化 sheet。"""
+    """Interpolate with a prebuilt map and normalize the sheet using the official convention."""
 
     mapped = apply_resampling_stencil(values, mapping.faces, mapping.stencil)
     minimum = float(mapped.min())
@@ -87,7 +87,7 @@ def map_sphere_values_to_sheet(
     values: np.ndarray,
     shape: tuple[int, int] = (512, 256),
 ) -> np.ndarray:
-    """构建映射后把单组顶点值写入二维 sheet。"""
+    """Build a map and project a single set of vertex values onto a 2D sheet."""
 
     mapping = build_sphere_sheet_mapping(sphere_vertices, faces, shape)
     return apply_sphere_sheet_mapping(mapping, values)

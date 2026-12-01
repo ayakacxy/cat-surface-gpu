@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""为 Python 分发生成依赖清单、固定上游源码和 SHA-256 校验文件。"""
+"""Generate dependency manifests, pinned upstream sources, and SHA-256 checksums for Python distributions."""
 
 from __future__ import annotations
 
@@ -14,7 +14,7 @@ from packaging.requirements import Requirement
 
 
 def sha256(path: Path) -> str:
-    """分块计算文件摘要。"""
+    """Compute file digest in chunks."""
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -23,7 +23,7 @@ def sha256(path: Path) -> str:
 
 
 def main() -> int:
-    """只处理指定版本的发布文件，不混入旧版或本地临时内容。"""
+    """Process only release files for the specified version without mixing old or local scratch files."""
     parser = argparse.ArgumentParser()
     parser.add_argument("--upstream-archive", type=Path, required=True)
     parser.add_argument("--dist", type=Path)

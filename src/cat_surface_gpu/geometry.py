@@ -1,4 +1,4 @@
-"直接对应官方 CAT_Surf.c 的基础几何算子。"
+"Core geometric operators matching official CAT_Surf.c."
 
 from __future__ import annotations
 
@@ -31,7 +31,7 @@ def _validated_arrays(
 
 
 def face_areas(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
-    "使用官方三角形叉积公式计算每个面的面积。"
+    "Compute each triangle's area using the official cross-product formula."
 
     points, triangles = _validated_arrays(vertices, faces)
     tiles = points[triangles]
@@ -40,13 +40,13 @@ def face_areas(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
 
 
 def surface_area(vertices: np.ndarray, faces: np.ndarray) -> float:
-    "计算完整网格面积，并使用 FP64 汇总。"
+    "Compute total mesh surface area with FP64 summation."
 
     return float(face_areas(vertices, faces).sum(dtype=np.float64))
 
 
 def vertex_areas(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
-    "把每个三角形面积的三分之一累加到三个顶点。"
+    "Accumulate one-third of each triangle's area onto its three vertices."
 
     points, triangles = _validated_arrays(vertices, faces)
     areas = face_areas(points, triangles) / 3.0
@@ -57,7 +57,7 @@ def vertex_areas(vertices: np.ndarray, faces: np.ndarray) -> np.ndarray:
 
 
 def center_vertices(vertices: np.ndarray) -> np.ndarray:
-    "按官方质心平移语义把表面移到原点。"
+    "Translate the surface to the origin using official centroid semantics."
 
     points = np.ascontiguousarray(vertices, dtype=np.float64)
     if points.ndim != 2 or points.shape[1] != 3:
@@ -66,7 +66,7 @@ def center_vertices(vertices: np.ndarray) -> np.ndarray:
 
 
 def normalize_to_radius(vertices: np.ndarray, radius: float) -> np.ndarray:
-    "把所有非零顶点沿径向投影到指定半径。"
+    "Radially project all nonzero vertices onto the target radius."
 
     points = np.ascontiguousarray(vertices, dtype=np.float64).copy()
     lengths = np.linalg.norm(points, axis=1)
@@ -79,7 +79,7 @@ def ellipsoid_to_sphere(
     vertices: np.ndarray,
     desired_surface_area: float,
 ) -> np.ndarray:
-    "移植官方 ``convert_ellipsoid_to_sphere_with_surface_area``。"
+    "Port of official ``convert_ellipsoid_to_sphere_with_surface_area``."
 
     if desired_surface_area <= 0.0:
         raise ValueError("Target surface area must be positive")
@@ -99,7 +99,7 @@ def ellipsoid_to_sphere(
 
 @dataclass(frozen=True)
 class SphereSheetMapping:
-    "保存固定球面到固定二维网格像素中心的可复用插值表。"
+    "Store a reusable interpolation table from a fixed sphere to fixed 2D grid pixel centers."
 
     faces: np.ndarray
     stencil: ResamplingStencil
@@ -107,7 +107,7 @@ class SphereSheetMapping:
 
 
 def sheet_unit_points(shape: tuple[int, int] = (512, 256)) -> np.ndarray:
-    "按上游像素中心 UV 坐标生成单位球查询点。"
+    "Generate unit-sphere query points from upstream pixel-center UV coordinates."
 
     width, height = map(int, shape)
     x = (np.arange(width, dtype=np.float64) + 0.5) / width
@@ -133,7 +133,7 @@ def build_sphere_sheet_mapping(
     *,
     backend: str = "cpu",
 ) -> SphereSheetMapping:
-    "为固定球面一次性计算最近三角面及重心权重。"
+    "Compute closest triangles and barycentric weights once for a fixed sphere."
 
     sphere = np.asarray(sphere_vertices, dtype=np.float64)
     lengths = np.linalg.norm(sphere, axis=1)
@@ -168,7 +168,7 @@ def apply_sphere_sheet_mapping(
     mapping: SphereSheetMapping,
     values: np.ndarray,
 ) -> np.ndarray:
-    "使用准备好的映射插值，并按上游方式归一化二维网格。"
+    "Interpolate using the prepared map and normalize the 2D grid following upstream."
 
     mapped = apply_resampling_stencil(values, mapping.faces, mapping.stencil)
     minimum = float(mapped.min())
@@ -183,7 +183,7 @@ def map_sphere_values_to_sheet(
     values: np.ndarray,
     shape: tuple[int, int] = (512, 256),
 ) -> np.ndarray:
-    "构建映射，将一组顶点值写入二维网格。"
+    "Build the map and write a set of vertex values onto a 2D grid."
 
     mapping = build_sphere_sheet_mapping(sphere_vertices, faces, shape)
     return apply_sphere_sheet_mapping(mapping, values)

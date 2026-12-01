@@ -1,4 +1,4 @@
-"""按设备调用球面计算，保留原 CUDA 数组接口。"""
+"""Dispatch sphere generation by device while preserving the original CUDA array interface."""
 
 from .io import GiftiSurface
 from .parameters import Surf2SphereParameters
@@ -7,7 +7,7 @@ from .parameters import Surf2SphereParameters
 def surf_to_sphere(
     vertices, faces, parameters=None, topology=None, *, device="cuda", progress=None
 ):
-    """验证输入和输出，再调用显式选择的计算后端。"""
+    """Validate inputs and outputs before invoking the explicitly selected compute backend."""
     from .runtime import resolve_device
 
     device = resolve_device(device)
@@ -41,7 +41,7 @@ def surf_to_sphere(
 def surf_to_sphere_cupy(
     vertices, faces, parameters=None, topology=None, *, progress=None
 ):
-    """保留 v0.2 CUDA 调用方式，使用当前 CUDA 上下文。"""
+    """Preserve the v0.2 CUDA calling convention using the active CUDA context."""
     return surf_to_sphere(
         vertices, faces, parameters, topology, device="cuda", progress=progress
     )

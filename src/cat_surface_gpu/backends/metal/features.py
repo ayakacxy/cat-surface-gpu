@@ -1,4 +1,4 @@
-"CAT 表面的批量 FP32 特征平滑。"
+"Batched FP32 feature smoothing on CAT surfaces."
 
 from functools import lru_cache
 import numpy as np
@@ -12,7 +12,7 @@ for(uint k=0;k<slots;++k){
  uint j=row*slots+k;float weight=weights[j];
  change+=(current[uint(neighbours[j])*channels+channel]-center)*weight;
 }
-// 增量形式精确保留常量特征，即使扩散迭代很长。
+// Incremental form preserves constant features exactly even over long diffusion runs.
 output[i]=center+change/denominator[row];
 """
 
@@ -51,7 +51,7 @@ def _batch(iterations):
 
 
 def smooth(values, neighbours, weights, iterations):
-    "使用固定边权和有界 GPU 图，对一个或多个通道进行扩散。"
+    "Diffuse one or more channels using fixed edge weights and a bounded GPU graph."
     mx = _mlx()
     values = np.ascontiguousarray(values, np.float32)
     original_shape = values.shape
@@ -103,7 +103,7 @@ def smooth_values(vertices, faces, values, topology, fwhm):
 
 
 def type5_depth_features(vertices, faces, fwhms, topology):
-    "跨请求的特征尺度复用依赖几何的深度场。"
+    "Reuse the geometry-dependent depth field across requested feature scales."
     from ...features import _smoothing_parameters, _vertex_normals
 
     points = np.ascontiguousarray(vertices, np.float32)
@@ -180,7 +180,7 @@ def _depth_batch(iterations):
 
 
 def solve_depth(system, rhs, max_iterations=1000, *, diagnostics=None):
-    "求解对称平衡化的稀疏系统，并检查真实残差。"
+    "Solve the symmetrically equilibrated sparse system and verify the true residual."
     mx = _mlx()
     if max_iterations < 1:
         raise ValueError("CAT depth solve requires a positive iteration budget")
@@ -214,7 +214,7 @@ def solve_depth(system, rhs, max_iterations=1000, *, diagnostics=None):
             solution, residual, direction, rho = _depth_batch(
                 min(50, max_iterations - start)
             )(offsets, columns, entries, solution, residual, direction, rho)
-            # 重算真实残差，防止 FP32 假收敛。
+            # Recompute the true residual to prevent false FP32 convergence.
             true_residual = b - _csr_apply(offsets, columns, entries, solution)
             relative = mx.sqrt(
                 mx.sum(true_residual * true_residual) / mx.maximum(initial, 1e-30)
@@ -245,7 +245,7 @@ def solve_depth(system, rhs, max_iterations=1000, *, diagnostics=None):
 
 
 def depth_potential_feature(vertices, faces, fwhm=50.0, *, topology, alpha=0.001):
-    "使用 FP64 装配几何，以 Metal FP32 求解并扩散特征。"
+    "Assemble geometry in FP64, then solve and diffuse features in Metal FP32."
     from scipy.sparse import csr_matrix
     from ...features import (
         _mixed_voronoi_areas_cupy,

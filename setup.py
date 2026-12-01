@@ -1,4 +1,4 @@
-"""构建不包含 CAT 二进制程序的 Python 包。"""
+"""Build the Python package without native CAT binaries."""
 
 from setuptools import setup
 

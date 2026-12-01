@@ -1,4 +1,4 @@
-"与 CuPy 共用阶段和参数的 FP64/FP32 CPU 球面生成。"
+"FP64/FP32 CPU sphere generation sharing stages and parameters with CuPy."
 
 from __future__ import annotations
 
@@ -173,7 +173,7 @@ def _project(points, desired_area):
 def surf_to_sphere_cpu(
     vertices, faces, parameters=None, topology: SurfaceTopology | None = None
 ):
-    "保留 CuPy 的颜色组原地更新、阶段顺序和默认迭代数。"
+    "Preserve CuPy color-group in-place updates, stage order, and default iteration counts."
     options = parameters or Surf2SphereParameters()
     points = np.ascontiguousarray(vertices, dtype=np.float32).copy()
     faces = np.ascontiguousarray(faces, dtype=np.int32)

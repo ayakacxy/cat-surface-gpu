@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""用相同 GIFTI 输入比较固定 CAT-Surface CPU 参考与已安装的 GPU 命令。"""
+"""Compare pinned CAT-Surface CPU reference against installed GPU commands on identical GIFTI inputs."""
 
 from __future__ import annotations
 
@@ -21,7 +21,7 @@ from cat_surface_gpu import load_gifti_surface
 
 
 def sha256(path: Path) -> str:
-    """计算输入、参考程序和分发文件的摘要。"""
+    """Compute digests for inputs, reference binaries, and distribution files."""
     digest = hashlib.sha256()
     with path.open("rb") as stream:
         for block in iter(lambda: stream.read(1024 * 1024), b""):
@@ -30,18 +30,18 @@ def sha256(path: Path) -> str:
 
 
 def compare(reference: Path, candidate: Path, input_surface: Path) -> dict:
-    """分别记录逐坐标绝对差和逐顶点欧氏距离，避免混用误差单位。"""
+    """Record per-coordinate absolute differences and per-vertex Euclidean distances separately to avoid mixing error units."""
     cpu = load_gifti_surface(reference)
     gpu = load_gifti_surface(candidate)
     source = load_gifti_surface(input_surface)
     if cpu.vertices.shape != gpu.vertices.shape:
-        raise RuntimeError("CPU 和 GPU 输出顶点数量不同")
+        raise RuntimeError("CPU and GPU output vertex counts differ")
     if not np.array_equal(cpu.faces, gpu.faces) or not np.array_equal(
         source.faces, gpu.faces
     ):
-        raise RuntimeError("CPU、GPU 与输入的三角形数组不一致")
+        raise RuntimeError("CPU, GPU, and input triangle arrays do not match")
     if not np.isfinite(cpu.vertices).all() or not np.isfinite(gpu.vertices).all():
-        raise RuntimeError("输出含非有限坐标")
+        raise RuntimeError("Output contains non-finite coordinates")
     difference = gpu.vertices.astype(np.float64) - cpu.vertices.astype(np.float64)
     absolute = np.abs(difference)
     distances = np.linalg.norm(difference, axis=1)
@@ -77,7 +77,7 @@ def compare(reference: Path, candidate: Path, input_surface: Path) -> dict:
 
 
 def measure(command: list[str], directory: Path, name: str) -> dict:
-    """计时覆盖新进程启动到退出，日志和输出文件均留在指定任务目录。"""
+    """Time fresh processes from launch to exit, keeping logs and outputs inside the task directory."""
     stdout_path = directory / f"{name}.stdout.log"
     stderr_path = directory / f"{name}.stderr.log"
     print(f"[benchmark] Running {name}", flush=True)
@@ -106,7 +106,7 @@ def measure(command: list[str], directory: Path, name: str) -> dict:
 
 
 def main() -> int:
-    """先记录首次 GPU 调用，再交错执行重复的 CPU/GPU 完整命令。"""
+    """Record the first GPU invocation, then interleave repeated full CPU/GPU commands."""
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--reference-sphere", type=Path, required=True)
     parser.add_argument("--reference-warp", type=Path, required=True)
@@ -254,7 +254,7 @@ def main() -> int:
         ]
 
     def save() -> None:
-        """每条命令后写入检查点，便于长任务恢复和阶段审计。"""
+        """Write a checkpoint after each command for long-run recovery and stage auditing."""
         (work / "report.json").write_text(json.dumps(report, indent=2) + "\n")
 
     for component in ["sphere", "warp"]:

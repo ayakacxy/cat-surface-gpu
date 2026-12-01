@@ -1,4 +1,4 @@
-"官方 CAT ``surf_to_sphere`` 的独立 CuPy 实现。"
+"Independent CuPy implementation of official CAT ``surf_to_sphere``."
 
 from __future__ import annotations
 
@@ -161,7 +161,7 @@ void normalize_radius(float* points, const int n_points, const double radius)
 
 
 def _cupy():
-    "延迟导入 CuPy，使 CPU 数值工具测试不要求 CUDA。"
+    "Lazily import CuPy so CPU numerical utility tests do not require CUDA."
 
     import cupy as cp
 
@@ -170,7 +170,7 @@ def _cupy():
 
 @lru_cache(maxsize=1)
 def _kernels():
-    "编译并缓存本模块的官方公式 CUDA 核。"
+    "Compile and cache CUDA kernels implementing the official formulas in this module."
 
     cp = _cupy()
     module = cp.RawModule(
@@ -195,7 +195,7 @@ def _kernels():
 
 
 def _device_topology(topology: SurfaceTopology):
-    "把一次运行复用的拓扑表上传到当前 CUDA 设备。"
+    "Upload topology tables reused across a run to the current CUDA device."
 
     cp = _cupy()
     return {
@@ -217,7 +217,7 @@ def _launch_groups(
     prefix_arguments: tuple,
     suffix_arguments: tuple = (),
 ) -> None:
-    "按无邻接顶点颜色组执行原地更新。"
+    "Run in-place updates by independent-set color groups."
 
     threads = 256
     for group in groups:
@@ -239,7 +239,7 @@ def _distance_smoothing(
     strength: float,
     selected=None,
 ) -> None:
-    "执行官方曼哈顿距离加权原地平滑。"
+    "Run official Manhattan-distance-weighted in-place smoothing."
 
     cp = _cupy()
     if "tiled_plan" in device_topology:
@@ -273,7 +273,7 @@ def _distance_smoothing(
 
 
 def _face_and_vertex_areas(points, faces):
-    "在设备端计算官方面面积及三分之一顶点面积。"
+    "Compute official face areas and one-third vertex areas on the device."
 
     cp = _cupy()
     triangles = points[faces]
@@ -299,7 +299,7 @@ def _distortion_selection(
     reference_surface_area,
     threshold: float,
 ):
-    "按官方压缩/拉伸指标选择手指状伪影顶点。"
+    "Select finger-artifact vertices using the official compression/stretch criteria."
 
     cp = _cupy()
     neighbours = device_topology["neighbours"]
@@ -345,7 +345,7 @@ def _inflate_stage(
     finger_strength: float,
     finger_iterations: int,
 ) -> None:
-    "逐步执行官方 inflate_surface_and_smooth_fingers。"
+    "Execute official ``inflate_surface_and_smooth_fingers`` step by step."
 
     cp = _cupy()
     _, inflate_kernel, _, _ = _kernels()
@@ -398,7 +398,7 @@ def _inflate_stage(
 
 
 def _ellipsoid_to_sphere_device(points, desired_surface_area: float) -> None:
-    "在设备端执行官方椭球到等面积球面的投影。"
+    "Project ellipsoid to an equal-area sphere on the device."
 
     cp = _cupy()
     axes = (cp.abs(points.min(axis=0)) + cp.abs(points.max(axis=0))) * 0.5
@@ -412,7 +412,7 @@ def _ellipsoid_to_sphere_device(points, desired_surface_area: float) -> None:
 
 
 def _areal_smoothing(points, faces, device_topology: dict, iterations: int) -> None:
-    "执行官方面积权重平滑，并每 1000 次恢复初始最大半径。"
+    "Run official area-weighted smoothing and restore initial max radius every 1000 iterations."
 
     cp = _cupy()
     _, _, areal_kernel, normalize_kernel = _kernels()
@@ -459,7 +459,7 @@ def surf_to_sphere_cupy(
     parameters: Surf2SphereParameters | None = None,
     topology: SurfaceTopology | None = None,
 ) -> tuple[np.ndarray, dict[str, float]]:
-    "以官方阶段、参数和公式运行独立 CuPy 球面生成。"
+    "Run independent CuPy sphere generation with official stages, parameters, and formulas."
 
     cp = _cupy()
     parameters = parameters or Surf2SphereParameters()

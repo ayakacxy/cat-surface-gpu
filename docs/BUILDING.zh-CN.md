@@ -11,7 +11,7 @@
 下载 wheel 后，在目标 Python 环境中安装：
 
 ```bash
-python -m pip install ./cat_surface_gpu-0.3.0-py3-none-any.whl
+python -m pip install ./cat_surface_gpu-0.4.0-py3-none-any.whl
 ```
 
 基础 wheel 默认提供 CPU 支持。如需启用 GPU 加速，请同时安装 `cupy-cuda12x>=13`（NVIDIA CUDA 12）或 `mlx>=0.31`（Apple Silicon Metal），详见[安装说明](../README.zh-CN.md#install)。
@@ -67,7 +67,7 @@ Linux/Windows 上使用 NVIDIA CUDA 可附加 `.[cuda]`；Apple Silicon macOS �
 
 ```bash
 python -m build --outdir .work/build/dist
-python scripts/verify_release.py --wheel .work/build/dist/cat_surface_gpu-0.3.0-py3-none-any.whl
+python scripts/verify_release.py --wheel .work/build/dist/cat_surface_gpu-0.4.0-py3-none-any.whl
 ```
 
 构建产物包括平台无关的 `py3-none-any` wheel 和源码包（含测试、工具、文档与许可声明），平台相关的原生库由 NumPy、Numba、CuPy 和 MLX 各自提供。
@@ -75,7 +75,7 @@ python scripts/verify_release.py --wheel .work/build/dist/cat_surface_gpu-0.3.0-
 验证命令行入口：
 
 ```bash
-python -m pip install --force-reinstall --no-deps .work/build/dist/cat_surface_gpu-0.3.0-py3-none-any.whl
+python -m pip install --force-reinstall --no-deps .work/build/dist/cat_surface_gpu-0.4.0-py3-none-any.whl
 cat-surf2sphere-gpu --help
 cat-surfwarp-gpu --help
 ```
@@ -105,10 +105,10 @@ python scripts/build_release_artifacts.py \
 
 | 附件 | 说明 |
 | --- | --- |
-| `cat_surface_gpu-0.3.0-py3-none-any.whl` | 可安装的 Python wheel |
-| `cat_surface_gpu-0.3.0.tar.gz` | 本项目源码归档 |
+| `cat_surface_gpu-0.4.0-py3-none-any.whl` | 可安装的 Python wheel |
+| `cat_surface_gpu-0.4.0.tar.gz` | 本项目源码归档 |
 | `CAT-Surface-<commit>.tar.gz` | 固定版本的 CAT-Surface 参考源码 |
-| `cat-surface-gpu-0.3.0.cdx.json` | CycloneDX 依赖清单 |
+| `cat-surface-gpu-0.4.0.cdx.json` | CycloneDX 依赖清单 |
 | `SHA256SUMS` | 以上四个附件的 SHA-256 校验文件 |
 
 上游源码包随版本一并提供，以便源码查阅与 GPL 署名，详见[第三方声明](../THIRD_PARTY_NOTICES.zh-CN.md)。

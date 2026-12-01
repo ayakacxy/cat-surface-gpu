@@ -1,4 +1,4 @@
-"使用位移插值的常驻 FP32 球面 DARTEL。"
+"Device-resident FP32 spherical DARTEL using displacement interpolation."
 
 from functools import lru_cache
 import numpy as np
@@ -21,7 +21,7 @@ inline float sample(device const float* f,Stencil s){
  return (f[s.a]*(1-s.fx)+f[s.b]*s.fx)*(1-s.fy)+(f[s.c]*(1-s.fx)+f[s.d]*s.fx)*s.fy;
 }
 inline float map_sample(device const float* f,Stencil s,int i,int w,int h,int axis){
- // 插值相对锚点的偏移，避免大网格坐标吞掉亚像素位移。
+ // Interpolate offsets relative to anchor points to prevent large grid coordinates from swallowing sub-pixel displacements.
  float base=axis==0?float(s.x0-i%w):float(s.y0-i/w);
  float b=axis==0?float(s.x1-s.x0):0.0f;
  float c=axis==0?0.0f:float(s.y1-s.y0);
@@ -200,7 +200,7 @@ def _step(squarings, iterations):
         reverse_gradient, reverse_hessian, _, _ = transport(
             reverse_gradient, reverse_hessian, forward, forward_jacobian, squarings
         )
-        # Hessian 为零时，既有应用核仅保留膜能模板。
+        # With zero Hessian, the existing apply kernel retains only the membrane-energy stencil.
         regularization = _apply(
             velocity,
             mx.zeros_like(hessian),
@@ -214,7 +214,7 @@ def _step(squarings, iterations):
 
 
 def run_schedule(source, target, schedule, iterations=40):
-    "仅上传一次特征网格，将全部 DARTEL 状态保留在 GPU。"
+    "Upload feature grids once and keep all DARTEL state on GPU."
     mx = _mlx()
     source = np.ascontiguousarray(source, np.float32)
     target = np.ascontiguousarray(target, np.float32)
@@ -232,7 +232,7 @@ def run_schedule(source, target, schedule, iterations=40):
             for _ in range(int(item["iterations"])):
                 velocity, value = runner(velocity, first, second, parameters)
                 objectives.append(value)
-            # 将惰性图限制在一个调度项内，不向主机提取标量。
+            # Bound the lazy graph to one schedule item without pulling scalars to host.
             mx.eval(velocity, objectives)
         mx.eval(velocity)
         result = np.array(velocity).astype(np.float64)

@@ -1,4 +1,4 @@
-"""CAT-Surface 球面生成与配准参数。"""
+"""CAT-Surface sphere generation and registration parameters."""
 
 from __future__ import annotations
 
@@ -8,15 +8,15 @@ from numbers import Integral
 
 
 def _positive_integer(name: str, value: int, *, minimum: int = 1) -> None:
-    """拒绝小数、布尔值和范围外的计数参数。"""
+    """Reject floats, booleans, and out-of-range integer count parameters."""
 
     if isinstance(value, bool) or not isinstance(value, Integral) or value < minimum:
-        raise ValueError(f"{name} 必须是大于或等于 {minimum} 的整数")
+        raise ValueError(f"{name} must be an integer >= {minimum}")
 
 
 @dataclass(frozen=True)
 class Surf2SphereParameters:
-    """对应官方 ``CAT_Surf2Sphere`` 命令行参数。"""
+    """Parameters corresponding to the official ``CAT_Surf2Sphere`` CLI."""
 
     stop_at: int = 10
     verbose: bool = False
@@ -26,14 +26,14 @@ class Surf2SphereParameters:
 
     @property
     def areal_iterations(self) -> int:
-        """返回官方 ``1000 * (stop_at - 5)`` 面积平滑次数。"""
+        """Return the official ``1000 * (stop_at - 5)`` area-smoothing iteration count."""
 
         return 1000 * max(0, self.stop_at - 5)
 
 
 @dataclass(frozen=True)
 class SurfWarpParameters:
-    """对应锁定提交中 ``CAT_SurfWarp.c`` 的默认参数。"""
+    """Default parameters corresponding to ``CAT_SurfWarp.c`` in the pinned commit."""
 
     rotate: bool = True
     average: bool = True
@@ -61,31 +61,31 @@ class SurfWarpParameters:
             _positive_integer(name, getattr(self, name))
         _positive_integer("multires_levels", self.multires_levels, minimum=0)
         if len(self.map_size) != 2:
-            raise ValueError("map_size 必须包含宽度和高度两个整数")
+            raise ValueError("map_size must contain two integers (width, height)")
         for dimension in self.map_size:
             _positive_integer("map_size", dimension, minimum=2)
         if len(self.curvature_types) != 3:
-            raise ValueError("curvature_types 必须包含三个曲率类型")
+            raise ValueError("curvature_types must contain three curvature types")
         for name in ("mu", "mu_rate", "lm_regularization", "curvature_fwhm"):
             value = getattr(self, name)
             if not math.isfinite(value) or value <= 0.0:
-                raise ValueError(f"{name} 必须是正有限数")
+                raise ValueError(f"{name} must be a positive finite number")
         if self.code not in (0, 1, 2):
-            raise ValueError("code 必须是 0、1 或 2")
+            raise ValueError("code must be 0, 1, or 2")
         if self.regularization_type not in (0, 1, 2):
-            raise ValueError("regularization_type 必须是 0、1 或 2")
+            raise ValueError("regularization_type must be 0, 1, or 2")
         if not 1 <= self.loop <= 6:
-            raise ValueError("loop 必须位于 1 到 6")
+            raise ValueError("loop must be between 1 and 6")
         if not 1 <= self.steps <= 3:
-            raise ValueError("steps 必须位于 1 到 3")
+            raise ValueError("steps must be between 1 and 3")
         if self.runs < 1:
-            raise ValueError("runs 必须大于或等于 1")
+            raise ValueError("runs must be >= 1")
         if not 0 <= self.multires_levels <= 3:
-            raise ValueError("multires_levels 必须位于 0 到 3")
+            raise ValueError("multires_levels must be between 0 and 3")
         if min(self.map_size) <= 0:
-            raise ValueError("map_size 必须为正整数")
+            raise ValueError("map_size must contain positive integers")
         if self.cycles < 1 or self.iterations < 1:
-            raise ValueError("cycles 和 iterations 必须为正整数")
+            raise ValueError("cycles and iterations must be positive integers")
         fixed = {
             "code": 1,
             "regularization_type": 1,
@@ -97,14 +97,14 @@ class SurfWarpParameters:
         }
         for name, supported in fixed.items():
             if getattr(self, name) != supported:
-                raise ValueError(f"当前实现仅支持 {name}={supported}")
+                raise ValueError(f"Current implementation only supports {name}={supported}")
         if self.steps > 2 or any(
             kind != 5 for kind in self.curvature_types[: self.steps]
         ):
-            raise ValueError("当前实现支持一层或两层 type-5 曲率特征")
+            raise ValueError("Current implementation supports one or two levels of type-5 curvature features")
 
     def dartel_schedule(self) -> tuple[dict[str, float | int], ...]:
-        """按官方循环规则生成 DARTEL 参数表。"""
+        """Generate the DARTEL parameter schedule according to the official loop rules."""
 
         mu = float(self.mu)
         lambda_value = float(self.lambda_value)

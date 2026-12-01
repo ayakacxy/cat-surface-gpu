@@ -1,4 +1,4 @@
-"""CAT 独立实现的参数、拓扑和基础几何测试。"""
+"""Tests for parameters, topology, and core geometry in the standalone CAT implementation."""
 
 import numpy as np
 import pytest
@@ -290,7 +290,7 @@ def test_dartel_objective_and_membrane_zero_fixed_point() -> None:
 @pytest.mark.parametrize("rhs_value", [0.0, 1.0])
 @pytest.mark.parametrize("check_interval", [0, 2])
 def test_pcg_exact_zero_residual_stays_finite(rhs_value, check_interval):
-    """零右端项或首轮精确解都应安全经过后续的固定迭代。"""
+    """Zero RHS or an exact first-iteration solution must safely pass through remaining fixed iterations."""
 
     hessian = np.zeros((3, 8, 16), dtype=np.float64)
     rhs = np.full((2, 8, 16), rhs_value, dtype=np.float64)

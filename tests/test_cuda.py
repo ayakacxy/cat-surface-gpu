@@ -1,4 +1,4 @@
-"""真实 CUDA 上的数值一致性及完整函数基本运行检查。"""
+"""Numerical parity and end-to-end smoke checks on real CUDA hardware."""
 
 import numpy as np
 import pytest
@@ -22,9 +22,9 @@ def cupy_device():
     cp = pytest.importorskip("cupy")
     try:
         if cp.cuda.runtime.getDeviceCount() < 1:
-            pytest.skip("没有可用的 CUDA 设备")
+            pytest.skip("No CUDA device available")
     except cp.cuda.runtime.CUDARuntimeError as error:
-        pytest.skip(f"CUDA 不可用：{error}")
+        pytest.skip(f"CUDA unavailable: {error}")
     with cp.cuda.Device(0):
         yield cp
 
@@ -77,12 +77,12 @@ def test_sphere_first_smoothing_stage_on_synthetic_mesh(cupy_device):
 
 @pytest.mark.cuda
 def test_default_sphere_rejects_collapsed_low_resolution_mesh(cupy_device):
-    """过粗的合成网格在默认平滑后坍缩时，明确拒绝无效输出。"""
+    """Explicitly reject invalid output when an overly coarse synthetic mesh collapses under default smoothing."""
 
     vertices, faces = create_icosphere(1)
     vertices = vertices * np.asarray([70, 80, 90], dtype=np.float32)
     progress = []
-    with pytest.raises(ValueError, match="面积为零"):
+    with pytest.raises(ValueError, match="zero area"):
         surf_to_sphere_cupy(vertices, faces, progress=progress.append)
     assert "Surf2Sphere: area smoothing (4999 sweeps)" in progress
 
@@ -116,7 +116,7 @@ def test_warp_single_run_on_identical_synthetic_surfaces(cupy_device):
 def test_cupy_pcg_exact_zero_residual_matches_numpy(
     cupy_device, rhs_value, check_interval
 ):
-    """覆盖零右端项以及首轮获得精确解后的 CUDA 后续迭代。"""
+    """Cover zero RHS and subsequent CUDA iterations after an exact first-iteration solution."""
 
     cp = cupy_device
     hessian = np.zeros((3, 8, 16), dtype=np.float64)

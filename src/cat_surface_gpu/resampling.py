@@ -1,4 +1,4 @@
-"官方 CAT 球面重采样所需的标准球和重心插值。"
+"Standard icosahedral sphere and barycentric interpolation for official CAT spherical resampling."
 
 from __future__ import annotations
 
@@ -39,7 +39,7 @@ _ICOSAHEDRON_FACES = np.asarray(
 
 @dataclass(frozen=True)
 class ResamplingStencil:
-    "保存每个目标点对应的源三角形和三个重心权重。"
+    "Store the source triangle and three barycentric weights for each target point."
 
     face_indices: np.ndarray
     weights: np.ndarray
@@ -47,7 +47,7 @@ class ResamplingStencil:
 
 @dataclass(frozen=True)
 class ResamplingTopology:
-    "保存只由 faces 决定、可跨多轮球面坐标复用的入射面表。"
+    "Store vertex-to-incident-face tables determined solely by faces and reusable across sphere iterations."
 
     incident_faces: np.ndarray
     incident_counts: np.ndarray
@@ -55,7 +55,7 @@ class ResamplingTopology:
 
 @dataclass(frozen=True)
 class SphericalResampler:
-    "保存一次定位后可反复应用的完整球面重采样状态。"
+    "Store complete spherical resampling state built once and reusable across evaluations."
 
     source_faces: np.ndarray
     target_vertices: np.ndarray
@@ -63,14 +63,14 @@ class SphericalResampler:
     stencil: ResamplingStencil
 
     def apply(self, values: np.ndarray) -> np.ndarray:
-        "只执行三个顶点的重心插值，不再重复空间搜索。"
+        "Perform three-vertex barycentric interpolation without repeating spatial search."
 
         return apply_resampling_stencil(values, self.source_faces, self.stencil)
 
 
 @lru_cache(maxsize=8)
 def _icosphere_subdivision_topology(level):
-    "缓存不可变整数拓扑；为每组半径和中心重建坐标。"
+    "Cache immutable integer topology; rebuild coordinates for each radius and center."
     faces = (
         _ICOSAHEDRON_FACES
         if level == 0
@@ -114,7 +114,7 @@ def create_icosphere(
     radius: float = 1.0,
     center: np.ndarray | None = None,
 ) -> tuple[np.ndarray, np.ndarray]:
-    "按 BICPL 的顶点编号和逐面边首次出现顺序生成二十面体球。"
+    "Generate an icosahedral sphere following BICPL vertex numbering and first-seen face-edge order."
 
     if subdivisions < 0:
         raise ValueError("Subdivision count must not be negative")
@@ -145,7 +145,7 @@ def create_icosphere(
         origin = np.asarray(center, dtype=np.float64)
         if origin.shape != (3,) or not np.isfinite(origin).all():
             raise ValueError("Sphere center must contain three finite coordinates")
-    # BICPL Point 坐标为 float，每次顶点写回均舍入到 FP32。
+    # BICPL Point coordinates are float32; round each vertex write-back to FP32.
     vertices = np.asarray(
         origin[None, :] + float(radius) * vertices.astype(np.float64),
         dtype=np.float32,
@@ -174,20 +174,20 @@ def cat_resampling_sphere(
     source_sphere_vertices: np.ndarray,
     subdivisions: int = 6,
 ) -> tuple[np.ndarray, np.ndarray]:
-    "复现官方重采样球的平均半径、0.975 缩放和边界球心语义。"
+    "Reproduce official resampling sphere mean radius, 0.975 scaling, and bounding-box center semantics."
 
     points = np.ascontiguousarray(source_sphere_vertices, dtype=np.float64)
     if points.ndim != 2 or points.shape[1] != 3 or not np.isfinite(points).all():
         raise ValueError("Source sphere vertices must be a finite (N, 3) array")
     radius = float(np.linalg.norm(points, axis=1).mean(dtype=np.float64)) * 0.975
-    # 当前上游直接使用边界之和而不除以二；保留此版本特有行为。
+    # Current upstream uses the sum of bounds directly without dividing by 2; preserve this version-specific behavior.
     center = points.min(axis=0) + points.max(axis=0)
     return create_icosphere(subdivisions, radius=radius, center=center)
 
 
 @njit(cache=True)
 def _incident_faces_ordered(faces, n_vertices):
-    "按稳定面顺序计数和散布整数索引，无需排序。"
+    "Count and scatter integer indices in deterministic face order without sorting."
     counts = np.zeros(n_vertices, dtype=np.int32)
     for face in range(len(faces)):
         for corner in range(3):
@@ -206,7 +206,7 @@ def _incident_faces_ordered(faces, n_vertices):
 def _vertex_incident_faces(
     faces: np.ndarray, n_vertices: int
 ) -> tuple[np.ndarray, np.ndarray]:
-    "生成定宽的顶点入射面表。"
+    "Build a fixed-width vertex-incident-face table."
     faces = np.ascontiguousarray(faces, dtype=np.int32)
     if n_vertices < 0 or faces.ndim != 2 or faces.shape[1] != 3:
         raise ValueError(
@@ -224,7 +224,7 @@ def nearest_vertices_cpu(
     neighbours: int = 4,
     workers: int = 8,
 ) -> np.ndarray:
-    "使用 SciPy KD-tree 并行寻找多个最近源顶点。"
+    "Find multiple nearest source vertices in parallel using SciPy KD-tree."
 
     from scipy.spatial import cKDTree
 
@@ -248,7 +248,7 @@ def nearest_vertices_cupy(
     *,
     batch_size: int = 1024,
 ) -> np.ndarray:
-    "用分块矩阵乘法在 GPU 上寻找每个目标点最近的源顶点。"
+    "Find the nearest source vertices for each target point on GPU via tiled matrix multiplication."
 
     import cupy as cp
 
@@ -272,7 +272,7 @@ def nearest_vertices_cupy(
 
 @njit(cache=True)
 def _closest_triangle_weights(point, a, b, c):
-    "返回点到三角形最近点的平方距离和重心权重。"
+    "Return squared distance and barycentric weights for the closest point on a triangle."
 
     ab = b - a
     ac = c - a
@@ -317,10 +317,10 @@ def _closest_triangle_weights(point, a, b, c):
     return np.dot(delta, delta), 1.0 - v - w, v, w
 
 
-# 保留独立编译函数；ARM 强制内联会改变距离舍入及最近面平局选择。
+# Keep as a standalone compiled function; forced inlining on ARM alters distance rounding and tie-breaking.
 @njit(cache=True, inline="never", fastmath=False)
 def _closest_triangle_weights_scratch(point, a, b, c, scratch):
-    "复用六个三维向量，保留 BLAS 点积、区域判断和运算顺序。"
+    "Reuse six 3D scratch vectors while preserving BLAS dot products, region checks, and operation order."
     ab, ac, ap, bp, cp, delta = (
         scratch[0],
         scratch[1],
@@ -393,7 +393,7 @@ def _stencils_from_nearest(
     selected = np.empty(n_targets, dtype=np.int32)
     weights = np.empty((n_targets, 3), dtype=np.float64)
     for index in prange(n_targets):
-        # 每个查询使用独立临时缓冲，并在候选三角形间复用，避免并行写入。
+        # Give each query private scratch buffers reused across candidate triangles to avoid parallel write races.
         scratch = np.empty((6, 3), dtype=np.float64)
         best_distance = np.inf
         best_face = -1
@@ -439,7 +439,7 @@ def build_resampling_stencil(
     nearest_vertices: np.ndarray | None = None,
     topology: ResamplingTopology | None = None,
 ) -> ResamplingStencil:
-    "从最近源顶点的入射面中建立官方语义的最近面插值表。"
+    "Build an official-semantics closest-face interpolation table from incident faces of nearest source vertices."
 
     source = np.ascontiguousarray(source_sphere_vertices, dtype=np.float64)
     triangles = np.ascontiguousarray(source_faces, dtype=np.int32)
@@ -476,7 +476,7 @@ def build_resampling_topology(
     *,
     binary_cache: bool = False,
 ) -> ResamplingTopology:
-    "预构建可跨多轮变形球复用的顶点入射面表。"
+    "Prebuild vertex-incident-face tables reusable across multiple deformed sphere iterations."
 
     if binary_cache:
         from .templates import fixed_resampling_topology
@@ -497,7 +497,7 @@ def prepare_spherical_resampler(
     topology: ResamplingTopology | None = None,
     backend: str = "cpu",
 ) -> SphericalResampler:
-    "一次性生成目标球、最近面和权重，供多个表面及标量复用。"
+    "Generate the target sphere, closest faces, and weights once for reuse across surfaces and scalars."
 
     target_vertices, target_faces = cat_resampling_sphere(
         source_sphere_vertices, subdivisions
@@ -540,7 +540,7 @@ def apply_resampling_stencil(
     faces: np.ndarray,
     stencil: ResamplingStencil,
 ) -> np.ndarray:
-    "把源顶点标量或向量按给定 stencil 插值到目标球。"
+    "Interpolate source vertex scalars or vectors onto the target sphere using the given stencil."
 
     source_values = np.asarray(values)
     triangles = np.asarray(faces, dtype=np.int64)

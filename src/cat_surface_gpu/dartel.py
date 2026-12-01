@@ -1,4 +1,4 @@
-"直接移植官方 diffeosphere.c 的球面 DARTEL 网格原语。"
+"Spherical DARTEL grid primitives ported directly from official diffeosphere.c."
 
 from __future__ import annotations
 
@@ -11,7 +11,7 @@ from numba import njit, prange
 
 
 def _array_module(array: Any):
-    "按数组类型选择 NumPy 或 CuPy，避免 CPU 测试导入 CUDA。"
+    "Select NumPy or CuPy from array type so CPU tests avoid importing CUDA."
 
     if hasattr(array, "__cuda_array_interface__"):
         import cupy as cp
@@ -26,7 +26,7 @@ def identity_mapping(
     array_module=np,
     dtype=np.float64,
 ):
-    "生成官方一基坐标约定下的恒等二维映射。"
+    "Generate the 2D identity map under the official 1-based coordinate convention."
 
     height, width = map(int, shape)
     y, x = array_module.meshgrid(
@@ -38,7 +38,7 @@ def identity_mapping(
 
 
 def _device_cache_id(array_module) -> int:
-    "返回数组模块对应的设备编号，作为缓存键的一部分。"
+    "Return the device ID for the array module to use as part of cache keys."
 
     if array_module is np:
         return -1
@@ -52,7 +52,7 @@ def _cached_identity_mapping(
     dtype_key: str,
     device_id: int,
 ):
-    "缓存 DARTEL 重复使用的恒等坐标网格。"
+    "Cache the identity coordinate grid reused by DARTEL."
 
     array_module = np if device_id < 0 else __import__("cupy")
     dtype = np.dtype(dtype_key)
@@ -64,7 +64,7 @@ def _cached_identity_mapping(
 
 
 def _bound(x, y, width: int, height: int, xp):
-    "复现官方 x 循环、y Neumann 反射边界。"
+    "Reproduce official periodic x and Neumann-reflected y boundary conditions."
 
     bounded_x = xp.mod(x, width)
     if height == 1:
@@ -78,7 +78,7 @@ def _bound(x, y, width: int, height: int, xp):
 
 @lru_cache(maxsize=8)
 def _cached_grid_indices(height: int, width: int, device_id: int):
-    "缓存周期 x 轴和反射 y 轴的四邻域索引。"
+    "Cache four-neighbor indices for periodic x and reflected y axes."
 
     array_module = np if device_id < 0 else __import__("cupy")
     x = array_module.arange(int(width), dtype=array_module.int64)[None, :]
@@ -91,7 +91,7 @@ def _cached_grid_indices(height: int, width: int, device_id: int):
 
 
 def _bilinear(field, x, y, *, coordinate_period: int | None = None):
-    "按官方 bound 和双线性权重采样二维数组。"
+    "Sample a 2D array using official boundary conditions and bilinear weights."
 
     xp = _array_module(field)
     height, width = field.shape
@@ -120,7 +120,7 @@ def _bilinear(field, x, y, *, coordinate_period: int | None = None):
 
 @njit(cache=True, inline="always")
 def _sample_bilinear_cpu(field, x0, x1, y0, y1, fx, fy, period, offset):
-    "复用坐标索引，保留双线性插值运算顺序。"
+    "Reuse coordinate indices while preserving bilinear interpolation operation order."
 
     value00 = field[y0, x0] + offset
     value10 = field[y0, x1] + offset
@@ -142,7 +142,7 @@ def _sample_bilinear_cpu(field, x0, x1, y0, y1, fx, fy, period, offset):
 def _compose_jacobian_cpu_fused(
     mapping_a, jacobian_a, mapping_b, jacobian_b, composed, jacobian
 ):
-    "每个网格点仅计算一次邻域索引，并复合映射和四个雅可比分量。"
+    "Compute neighbor indices once per grid point and compose the map and four Jacobian components."
 
     height, width = mapping_a.shape[1:]
     for row in prange(height):
@@ -190,7 +190,7 @@ def _compose_jacobian_cpu_fused(
 def _sample_transport_cpu_fused(
     gradient, hessian, mapping, sampled_gradient, sampled_hessian
 ):
-    "梯度与 Hessian 的五个采样通道共享网格索引。"
+    "Share grid indices across all five gradient and Hessian sampling channels."
 
     height, width = mapping.shape[1:]
     for row in prange(height):
@@ -229,7 +229,7 @@ def _transport_accumulate_cpu_fused(
     sampled_hessian,
     jacobian,
 ):
-    "逐像素累加缩放平方法运输后的梯度和对称 Hessian。"
+    "Accumulate scaling-and-squaring transported gradients and symmetric Hessians pixel by pixel."
 
     height, width = gradient.shape[1:]
     for row in prange(height):
@@ -257,7 +257,7 @@ def _transport_accumulate_cpu_fused(
 
 @njit(cache=True, parallel=True, fastmath=False)
 def _small_deformation_cpu_fused(velocity, scale, mapping, jacobian):
-    "单次遍历计算 FP64 小形变映射与中心差分雅可比。"
+    "Compute FP64 small-deformation map and central-difference Jacobian in a single pass."
 
     height, width = velocity.shape[1:]
     half_scale = scale / 2.0
@@ -285,7 +285,7 @@ def _small_deformation_cpu_fused(velocity, scale, mapping, jacobian):
 
 @njit(cache=True, parallel=True, fastmath=False)
 def _membrane_operator_cpu_fused(field, mu, identity_weight, output):
-    "计算两个膜能分量，采用 x 周期边界与 y 反射边界。"
+    "Compute both membrane-energy components with periodic x and reflected y boundaries."
 
     height, width = field.shape[1:]
     center = 4.0 * mu + identity_weight
@@ -317,7 +317,7 @@ def _objective_terms_cpu_fused(
     hessian,
     squared_difference,
 ):
-    "融合无权目标函数的采样、梯度及 Hessian 计算。"
+    "Fuse sampling, gradient, and Hessian computation for the unweighted objective."
 
     height, width = source.shape
     for row in prange(height):
@@ -365,7 +365,7 @@ def _objective_terms_cpu_fused(
 
 
 def compose(mapping_a, mapping_b):
-    "复现官方 ``composition``，返回 ``B(A(x))``。"
+    "Reproduce official ``composition``, returning ``B(A(x))``."
 
     xp = _array_module(mapping_a)
     if mapping_a.shape != mapping_b.shape or mapping_a.ndim != 3:
@@ -381,7 +381,7 @@ def compose(mapping_a, mapping_b):
 
 
 def compose_with_jacobian(mapping_a, jacobian_a, mapping_b, jacobian_b):
-    "复现官方 ``composition_jacobian``。"
+    "Reproduce official ``composition_jacobian``."
 
     xp = _array_module(mapping_a)
     if jacobian_a.shape != jacobian_b.shape:
@@ -446,7 +446,7 @@ def compose_with_jacobian(mapping_a, jacobian_a, mapping_b, jacobian_b):
 
 
 def small_deformation(velocity, scale: float):
-    "复现官方 ``smalldef_jac`` 的形变和中心差分 Jacobian。"
+    "Reproduce deformation and central-difference Jacobian of official ``smalldef_jac``."
 
     xp = _array_module(velocity)
     if velocity.ndim != 3 or velocity.shape[0] != 2:
@@ -458,8 +458,8 @@ def small_deformation(velocity, scale: float):
         _small_deformation_cpu_fused(velocity, float(scale), mapping, jacobian)
         return mapping, jacobian
     if xp is not np and velocity.dtype == xp.float64:
-        # 正式 SurfWarp 使用双精度；在同一核内融合映射与四个雅可比分量，
-        # 避免重复构建邻域索引和中间数组。
+        # Production SurfWarp uses FP64; fuse the map and four Jacobian components in one kernel
+        # to avoid rebuilding neighbor indices and intermediate arrays.
         kernel = _get_small_deformation_kernel()
         mapping = xp.empty_like(velocity)
         jacobian = xp.empty((2, 2, height, width), dtype=velocity.dtype)
@@ -502,7 +502,7 @@ def small_deformation(velocity, scale: float):
 
 
 def exponentiate_velocity(velocity, squarings: int):
-    "复现官方 ``expdef`` 的缩放平方指数映射。"
+    "Reproduce scaling-and-squaring exponential map of official ``expdef``."
 
     if squarings < 0:
         raise ValueError("squarings must not be negative")
@@ -514,7 +514,7 @@ def exponentiate_velocity(velocity, squarings: int):
 
 
 def _grid_neighbours(field):
-    "返回与官方 bound 一致的上下左右邻域。"
+    "Return up/down/left/right neighbors matching official boundary conditions."
 
     xp = _array_module(field)
     height, width = field.shape[-2:]
@@ -530,7 +530,7 @@ def _grid_neighbours(field):
 
 
 def membrane_operator(field, mu: float, identity_weight: float = 0.0):
-    "复现默认 ``LtLf_me`` 膜能正则算子。"
+    "Reproduce the default ``LtLf_me`` membrane-energy regularization operator."
 
     if (
         _array_module(field) is np
@@ -546,7 +546,7 @@ def membrane_operator(field, mu: float, identity_weight: float = 0.0):
 
 
 def jacobian_divide_small_deformation(jacobian, velocity, scale: float):
-    "复现官方 ``jac_div_smalldef``。"
+    "Reproduce official ``jac_div_smalldef``."
 
     _, small = small_deformation(velocity, scale)
     a = small[0, 0]
@@ -574,7 +574,7 @@ _SMALL_DEFORMATION_KERNEL = None
 
 
 def _get_small_deformation_kernel():
-    "延迟构建双精度 smalldef 与 Jacobian 融合核。"
+    "Lazily build the fused FP64 smalldef and Jacobian kernel."
 
     global _SMALL_DEFORMATION_KERNEL
     if _SMALL_DEFORMATION_KERNEL is None:
@@ -623,7 +623,7 @@ _OBJECTIVE_KERNEL = None
 
 
 def _get_objective_kernel():
-    "延迟构建无权重双精度目标函数、梯度和 Hessian 融合核。"
+    "Lazily build the fused FP64 unweighted objective, gradient, and Hessian kernel."
 
     global _OBJECTIVE_KERNEL
     if _OBJECTIVE_KERNEL is None:
@@ -704,7 +704,7 @@ _COMPOSE_JACOBIAN_KERNEL = None
 
 
 def _get_compose_jacobian_kernel():
-    "延迟构建映射与 Jacobian 复合的双精度融合核。"
+    "Lazily build the fused FP64 map and Jacobian composition kernel."
 
     global _COMPOSE_JACOBIAN_KERNEL
     if _COMPOSE_JACOBIAN_KERNEL is None:
@@ -806,7 +806,7 @@ _PCG_KERNELS = None
 
 
 def _get_pcg_kernels():
-    "延迟构建 PCG 的双精度膜算子和逐点更新核。"
+    "Lazily build FP64 membrane operator and pointwise update kernels for PCG."
 
     global _PCG_KERNELS
     if _PCG_KERNELS is None:
@@ -924,7 +924,7 @@ def _solve_membrane_system_cupy_fused(
     relative_tolerance: float,
     check_interval: int | None = None,
 ):
-    "使用融合 CUDA kernel 执行 CuPy PCG，保留逐轮收敛检查。"
+    "Run CuPy PCG using fused CUDA kernels while preserving per-iteration convergence checks."
 
     import cupy as cp
 
@@ -980,8 +980,8 @@ def _solve_membrane_system_cupy_fused(
     residual_dot = cp.sum(residual * preconditioned, dtype=cp.float64)
     initial_norm = cp.sqrt(cp.sum(right_hand_side * right_hand_side, dtype=cp.float64))
     threshold = float(relative_tolerance) * cp.maximum(initial_norm, 1.0e-30)
-    # 间隔为零时执行完整固定迭代预算，不在中途检查收敛；
-    # 迭代数不变，仅避免每轮向 CPU 同步一个残差标量。
+    # When interval is 0, run the full fixed iteration budget without mid-run convergence checks;
+    # iteration count is unchanged, avoiding a per-iteration residual scalar sync to CPU.
     check_interval = max(0, configured_interval)
     for completed in range(1, int(max_iterations) + 1):
         apply_kernel(
@@ -1029,7 +1029,7 @@ def _solve_membrane_system_cupy_fused(
             ):
                 return solution, completed
         if completed == int(max_iterations):
-            # 最后一轮无需构建下一方向，因此省去预条件器和点积。
+            # Skip preconditioner and dot product on the final iteration since no next direction is needed.
             break
         precondition_kernel(
             (blocks,),
@@ -1065,7 +1065,7 @@ def _solve_membrane_system_cupy_fused(
 
 
 def objective_terms(source, target, mapping, jacobian, weights=None):
-    "复现官方单通道 ``initialise_objfun``。"
+    "Reproduce single-channel official ``initialise_objfun``."
 
     xp = _array_module(source)
     if source.shape != target.shape or mapping.shape[1:] != source.shape:
@@ -1108,8 +1108,8 @@ def objective_terms(source, target, mapping, jacobian, weights=None):
         and mapping.flags.c_contiguous
         and jacobian.flags.c_contiguous
     ):
-        # SurfWarp 默认无逐像素权重，融合双线性采样、梯度、Hessian
-        # 及目标函数项，避免每轮 DARTEL 重复分配十余个数组。
+        # SurfWarp defaults to unweighted pixels; fuse bilinear sampling, gradient, Hessian,
+        # and objective terms to avoid allocating over a dozen arrays per DARTEL step.
         import cupy as cp
 
         gradient = cp.empty((2, height, width), dtype=cp.float64)
@@ -1195,7 +1195,7 @@ def transport_derivatives(
     *,
     save_transform: bool,
 ):
-    "复现官方 ``squaring`` 对梯度和 Hessian 的传输。"
+    "Reproduce official ``squaring`` transport of gradient and Hessian."
 
     xp = _array_module(gradient)
     transported_gradient = gradient.copy()
@@ -1327,7 +1327,7 @@ def _apply_membrane_cpu_fused(
     identity_weight,
     output,
 ):
-    "单次遍历计算膜能双分量和 Hessian 交叉项，并处理边界。"
+    "Compute both membrane-energy components and Hessian cross terms with boundary handling in a single pass."
 
     height, width = field.shape[1:]
     center = 4.0 * mu + identity_weight
@@ -1361,7 +1361,7 @@ def _apply_membrane_cpu_fused(
 
 @njit(cache=True, parallel=True, fastmath=False)
 def _precondition_cpu_fused(residual, hessian, diagonal, output):
-    "每个体素求解一个 2×2 Jacobi 预条件块并复用输出缓冲。"
+    "Solve one 2x2 Jacobi preconditioner block per pixel, reusing output buffers."
 
     height, width = residual.shape[1:]
     for y in prange(height):
@@ -1378,7 +1378,7 @@ def _precondition_cpu_fused(residual, hessian, diagonal, output):
 
 @njit(cache=True, parallel=True, fastmath=False)
 def _pcg_solution_residual_cpu_fused(solution, residual, direction, applied, step):
-    "同步更新 PCG 解和残差，保留逐元素 FP64 运算顺序。"
+    "Update PCG solution and residual together while preserving elementwise FP64 operation order."
 
     height, width = residual.shape[1:]
     for row in prange(height):
@@ -1390,7 +1390,7 @@ def _pcg_solution_residual_cpu_fused(solution, residual, direction, applied, ste
 
 @njit(cache=True, parallel=True, fastmath=False)
 def _pcg_direction_cpu_fused(direction, preconditioned, beta):
-    "原地更新搜索方向，避免 PCG 每轮分配完整场。"
+    "Update the search direction in place to avoid allocating full fields per PCG iteration."
 
     height, width = direction.shape[1:]
     for row in prange(height):
@@ -1412,7 +1412,7 @@ def solve_membrane_system(
     relative_tolerance: float = 1.0e-6,
     check_interval: int | None = None,
 ):
-    "用预条件共轭梯度求解官方膜能线性系统。"
+    "Solve the official membrane-energy linear system with preconditioned conjugate gradients."
 
     xp = _array_module(right_hand_side)
     if xp is not np:
@@ -1479,7 +1479,7 @@ def solve_membrane_system(
 
 
 def _fmg_wt2(value, xp):
-    "返回官方 FMG ``wt2`` 三次 B 样条权重。"
+    "Return official FMG ``wt2`` cubic B-spline weights."
 
     distance = xp.abs(value)
     return xp.where(
@@ -1494,7 +1494,7 @@ def _fmg_wt2(value, xp):
 
 
 def _fmg_resize(field, output_shape):
-    "复现官方 ``resize`` 的 y 方向 Neumann、x 方向周期插值。"
+    "Reproduce official ``resize`` interpolation with Neumann y and periodic x boundaries."
 
     xp = _array_module(field)
     if field.ndim != 3:
@@ -1541,7 +1541,7 @@ def _fmg_resize(field, output_shape):
 
 
 def _fmg_membrane_weights(mu, identity_weight, spacing_x, spacing_y):
-    "生成官方膜能 FMG 在当前层级使用的五点模板系数。"
+    "Generate 5-point stencil coefficients for official membrane-energy FMG at the current level."
 
     weight_x = float(mu) * float(spacing_x) ** 2
     weight_y = float(mu) * float(spacing_y) ** 2
@@ -1553,7 +1553,7 @@ def _fmg_membrane_weights(mu, identity_weight, spacing_x, spacing_y):
 
 
 def _fmg_apply_membrane(field, hessian, weights):
-    "应用 FMG 膜能加 Hessian 的矩阵。"
+    "Apply the FMG membrane-energy plus Hessian matrix."
 
     xp = _array_module(field)
     center, vertical, horizontal = weights
@@ -1580,7 +1580,7 @@ _FMG_RELAX_KERNEL = None
 
 
 def _get_fmg_relax_kernel():
-    "延迟构建 CuPy FMG 棋盘格松弛核。"
+    "Lazily build the CuPy FMG red-black checkerboard relaxation kernel."
 
     global _FMG_RELAX_KERNEL
     if _FMG_RELAX_KERNEL is None:
@@ -1636,7 +1636,7 @@ def _get_fmg_relax_kernel():
 
 
 def _fmg_relax_membrane(field, hessian, right_hand_side, weights, iterations):
-    "执行官方膜能棋盘格 Gauss–Seidel 松弛。"
+    "Run official membrane-energy red-black Gauss-Seidel relaxation."
 
     xp = _array_module(field)
     height, width = field.shape[1:]
@@ -1694,7 +1694,7 @@ def solve_membrane_system_fmg(
     cycles: int = 3,
     relax_iterations: int = 3,
 ):
-    "用官方 FMG 层级和膜能棋盘格松弛求解线性系统。\n\n该函数只实现官方当前默认的膜能 ``rtype=1``，用于 CuPy/NumPy 数值与速度\nA/B；其余正则类型仍由 PCG 路径处理。"
+    "Solve the linear system using official FMG hierarchy and membrane-energy red-black relaxation.\n\nThis function implements only the current default membrane energy ``rtype=1``\nfor CuPy/NumPy accuracy and speed A/B comparisons; other regularization types\ncontinue to use the PCG path."
 
     xp = _array_module(right_hand_side)
     if hessian.shape[0] != 3 or right_hand_side.shape[0] != 2:
@@ -1801,7 +1801,7 @@ def dartel_symmetric_step(
     collect_diagnostics: bool = True,
     pcg_check_interval: int | None = None,
 ):
-    "执行官方默认 code=1、rtype=1 的一次 DARTEL 更新。"
+    "Execute one DARTEL update with the official defaults code=1 and rtype=1."
 
     xp = _array_module(velocity)
     scale = 1.0 / float(2**time_step)
@@ -1859,14 +1859,14 @@ def dartel_symmetric_step(
         )
         solver_steps = int(fmg_cycles * fmg_relax_iterations)
     else:
-        raise ValueError("solver_backend 必须是 pcg 或 fmg")
+        raise ValueError("solver_backend must be 'pcg' or 'fmg'")
     output = velocity - update
     diagnostics = {
         "objective": objective_forward + objective_reverse,
         "solver_iterations": solver_steps,
     }
     if collect_diagnostics:
-        # SurfWarp 主循环不使用这些标量，保留选项用于独立数值诊断。
+        # The main SurfWarp loop does not consume these scalars; kept as an option for standalone numerical diagnostics.
         diagnostics.update(
             {
                 "regularization": 0.5
