@@ -2,7 +2,7 @@
 
 # CAT-Surface GPU
 
-Python implementations of `CAT_Surf2Sphere` and `CAT_SurfWarp` for CPU, CUDA and Metal.
+Python implementations of `CAT_Surf2Sphere` and `CAT_SurfWarp` for CPU, CUDA, and Metal.
 
 [![License: GPL-3.0-or-later](https://img.shields.io/badge/license-GPL--3.0--or--later-blue.svg)](LICENSE)
 [![Release](https://img.shields.io/github/v/release/ayakacxy/cat-surface-gpu?display_name=tag&sort=semver)](https://github.com/ayakacxy/cat-surface-gpu/releases/latest)
@@ -18,93 +18,105 @@ Python implementations of `CAT_Surf2Sphere` and `CAT_SurfWarp` for CPU, CUDA and
 
 </div>
 
-CAT-Surface GPU takes cortical surface meshes in GIFTI format and produces spheres for surface-based analysis. It provides two commands:
+CAT-Surface GPU is a standalone Python package for spherical inflation and spherical registration of cortical surface meshes in GIFTI format. It provides two command-line tools and matching Python APIs:
 
-- **`cat-surf2sphere-gpu`** inflates a cortical surface and projects it onto a sphere.
-- **`cat-surfwarp-gpu`** registers that sphere to a template using depth features, initial rotation and DARTEL.
-
-The package runs independently. Supply your own cortical surfaces and template; MRI segmentation and cortical reconstruction are outside its scope.
+- **`cat-surf2sphere-gpu`** inflates a closed cortical surface and projects it onto a sphere.
+- **`cat-surfwarp-gpu`** registers a subject sphere to a template sphere using sulcal depth features, initial rigid rotation, and DARTEL.
 
 ## ⚡ Performance
 
-Complete command timings on an RTX 2080 Ti and Xeon Gold 6230, using 8 CPU threads and 163,842-vertex fsaverage surfaces:
+End-to-end single-hemisphere CLI runtimes on 163,842-vertex `fsaverage` meshes (8 CPU threads, 40 PCG iterations), compared against the upstream [CAT-Surface `b0c2aa23`](https://github.com/ChristianGaser/CAT-Surface/tree/b0c2aa2395ea4957a331b9444fb54c7716b6572d) C CPU reference:
 
-| Operation | Median time |
-| --- | ---: |
-| Sphere generation | 2.612 s |
-| Spherical registration | 4.983 s |
+| Platform & hardware | Backend | Sphere generation | Registration | Speedup vs. CAT C CPU |
+| --- | --- | ---: | ---: | ---: |
+| Linux (Xeon Gold 6230 + RTX 2080 Ti) | CAT-Surface C CPU | 216.722 s | 182.182 s | 1.0× |
+| Linux (Xeon Gold 6230 + RTX 2080 Ti) | **CUDA (CuPy)** | **2.612 s** | **4.983 s** | **83.0× / 36.6×** |
+| macOS (Apple M5) | CAT-Surface C CPU | 36.785 s | 40.942 s | 1.0× |
+| macOS (Apple M5) | **CPU (Numba)** | **10.511 s** | **11.076 s** | **3.5× / 3.7×** |
+| macOS (Apple M5) | **Metal (MLX)** | **2.183 s** | **2.963 s** | **16.9× / 13.8×** |
 
-Each value is for one surface and is the median of three fresh-process runs with populated caches. Timings include startup, input reading, computation and compressed output. Registration uses 40 PCG iterations. See the [benchmark report](docs/BENCHMARKS_v0.3.0.md) for input details, first-run costs and numerical comparisons.
+Values are medians across three fresh-process runs with warm caches, covering Python startup, GIFTI reading, computation, and compressed GIFTI output. Upstream CAT-Surface uses FMG for registration, whereas `cat-surface-gpu` defaults to 40-iteration PCG (FMG is also available on CPU and CUDA). Full methodology, cold-start timings, and numerical comparisons are in the [v0.3.0 benchmark report](docs/BENCHMARKS_v0.3.0.md).
 
 ## 🧩 Requirements
 
-- Python 3.11 or newer; a dedicated environment is recommended.
-- Linux, Windows or macOS for CPU execution.
-- An NVIDIA GPU for CUDA, or Apple Silicon macOS for Metal.
+- Python 3.11 or newer (a dedicated virtual environment is recommended)
+- **CPU**: Linux, Windows, or macOS
+- **CUDA**: Linux or Windows with an NVIDIA GPU
+- **Metal**: Apple Silicon macOS with a native `arm64` Python environment
 
 <a id="install"></a>
 
 ## 🐍 Installation
 
-Clone the repository, then install the backend you need:
+Clone the repository and install the backend for your hardware:
 
 ```bash
 git clone https://github.com/ayakacxy/cat-surface-gpu.git
 cd cat-surface-gpu
 ```
 
-| Platform | Backend | Install from the repository |
+| Platform | Backend | Install command |
 | --- | --- | --- |
-| Linux or Windows with an NVIDIA GPU | CUDA / CuPy | `python -m pip install ".[cuda]"` |
+| Linux or Windows (NVIDIA GPU) | CUDA / CuPy | `python -m pip install ".[cuda]"` |
 | Apple Silicon macOS | Metal / MLX | `python -m pip install ".[metal]"` |
-| Linux, Windows or macOS | CPU / NumPy / Numba | `python -m pip install .` |
+| Linux, Windows, or macOS | CPU / NumPy / Numba | `python -m pip install .` |
 
-The CUDA extra installs CuPy for CUDA 12.x and requires a compatible NVIDIA driver. For another CUDA runtime, install the base package and a matching CuPy distribution. Metal requires a native Apple Silicon Python environment.
+The `cuda` extra installs CuPy for CUDA 12.x. If you use a different CUDA runtime, install the base package alongside a matching CuPy package.
 
-Prebuilt wheels and source archives are available on the [Releases page](https://github.com/ayakacxy/cat-surface-gpu/releases/latest). See [building and installation](docs/BUILDING.md) for wheel installation, development environments and source builds.
+Prebuilt wheels and source archives are also available on the [Releases page](https://github.com/ayakacxy/cat-surface-gpu/releases/latest). See [Building from source](docs/BUILDING.md) for wheel installation, development setup, and source builds.
 
 <a id="run"></a>
 
 ## 🌐 Quick start: `CAT_Surf2Sphere`
 
-The examples below use CUDA. Replace `--device cuda` with `--device metal` or `--device cpu` for another backend.
+The examples below run on CUDA. Pass `--device metal` or `--device cpu` to use another backend.
 
 ```bash
-cat-surf2sphere-gpu --input-surface white.gii --output-surface sphere.gii --device cuda
+cat-surf2sphere-gpu \
+  --input-surface white.gii \
+  --output-surface sphere.gii \
+  --device cuda
 ```
 
-`white.gii` must be a closed triangular surface suitable for spherical mapping. The output preserves the input triangle indices.
+The input should be a closed triangular mesh suitable for spherical mapping. The output sphere preserves the original triangle connectivity.
 
 ## 🧭 Quick start: `CAT_SurfWarp`
 
 ```bash
-cat-surfwarp-gpu --source-surface white.gii --source-sphere sphere.gii --target-surface template.white.gii --target-sphere template.sphere.gii --output sphere.reg.gii --device cuda
+cat-surfwarp-gpu \
+  --source-surface white.gii \
+  --source-sphere sphere.gii \
+  --target-surface template.white.gii \
+  --target-sphere template.sphere.gii \
+  --output sphere.reg.gii \
+  --device cuda
 ```
 
-Each surface and its sphere must share vertex ordering and triangles. The subject and template may have different mesh sizes. `sphere.reg.gii` contains the registered sphere on the subject's original topology.
+Within each pair (subject or template), the anatomical surface and its sphere must share the same vertex order and triangle array, while the subject and template themselves may have different mesh resolutions. `sphere.reg.gii` is written on the subject's original mesh topology.
 
-### Choose a device
+### Device and runtime options
 
 | Option | Behavior |
 | --- | --- |
-| `--device cuda` | Use the default NVIDIA GPU; this is the command default. |
-| `--device cuda:1` | Use NVIDIA GPU 1. |
-| `--device metal` | Use Apple Metal. |
-| `--device cpu` | Run on the CPU. |
-| `--device auto` | Use an available GPU backend, otherwise CPU. |
+| `--device cuda` | Default NVIDIA GPU (command default) |
+| `--device cuda:1` | Specific NVIDIA GPU by index |
+| `--device metal` | Apple Silicon Metal via MLX |
+| `--device cpu` | CPU via NumPy and Numba |
+| `--device auto` | Automatically select an available GPU, falling back to CPU |
 
-Both commands accept `--threads` (1–8, default 8) and `--quiet`. Progress goes to standard error and a final JSON summary goes to standard output. Run either command with `--help` for all options.
+Both commands also accept `--threads` (1–8, default `8`) and `--quiet`. Progress logs are written to `stderr`, and a JSON summary is written to `stdout`. Run either command with `--help` to view all options.
 
-The first run includes kernel compilation. Topology and target caches are stored under `.work/cat-surface/cache` in the working directory; set `CAT_SURFACE_CACHE_ROOT` to choose another location.
-
-## 📦 Python package
-
-The wheel contains the Python implementation and CUDA and Metal kernel source. Cortical surfaces and templates are supplied separately. Release downloads also include the project source archive, the pinned CAT-Surface source, a dependency inventory and checksums.
+On the first run, backend kernels are compiled and cached. Topology and template caches are stored under `.work/cat-surface/cache` by default and can be redirected with `CAT_SURFACE_CACHE_ROOT`.
 
 ## 🎯 Python API
 
 ```python
-from cat_surface_gpu import GiftiSurface, load_gifti_surface, save_gifti_surface, surf_to_sphere
+from cat_surface_gpu import (
+    GiftiSurface,
+    load_gifti_surface,
+    save_gifti_surface,
+    surf_to_sphere,
+)
 
 surface = load_gifti_surface("white.gii")
 vertices, timings = surf_to_sphere(surface.vertices, surface.faces, device="cuda")
@@ -114,29 +126,29 @@ save_gifti_surface(
 )
 ```
 
-The [API guide](docs/IMPLEMENTATION.md) covers registration, parameters, return values and numerical precision.
+See [Implementation and Python API](docs/IMPLEMENTATION.md) for registration calls, parameter configuration, return fields, and precision details.
 
 ## 🗂️ Repository layout
 
 ```text
 src/cat_surface_gpu/          Python API, CLI, and CPU/CUDA/Metal backends
-tools/                        Benchmark and synthetic GIFTI fixture tools
-scripts/                      Build and release-verification tools
-tests/                        CPU, CUDA and Metal tests
-upstream/                     Source records and upstream license
-docs/                         Usage, benchmarks and release notes
+tools/                        Benchmark and synthetic GIFTI fixture utilities
+scripts/                      Release packaging and verification scripts
+tests/                        CPU, CUDA, and Metal test suites
+upstream/                     Upstream provenance records and license
+docs/                         Guides, benchmarks, and release notes
 ```
 
 ## 🛠️ Documentation and support
 
 - [Documentation index](docs/README.md)
-- [API and implementation](docs/IMPLEMENTATION.md)
-- [Benchmarks](docs/BENCHMARKS_v0.3.0.md) and [reproducibility](docs/REPRODUCIBILITY.md)
-- [Migration guide](docs/MIGRATION.md) and [changelog](docs/CHANGELOG.md)
-- [Contributing](docs/CONTRIBUTING.md), [support](docs/SUPPORT.md) and [security](docs/SECURITY.md)
+- [Implementation and Python API](docs/IMPLEMENTATION.md)
+- [Benchmarks](docs/BENCHMARKS_v0.3.0.md) and [Reproducibility](docs/REPRODUCIBILITY.md)
+- [Migration guide](docs/MIGRATION.md) and [Changelog](docs/CHANGELOG.md)
+- [Contributing](docs/CONTRIBUTING.md), [Support](docs/SUPPORT.md), and [Security](docs/SECURITY.md)
 
 ## 🙏 Credits and license
 
-Use [CITATION.cff](CITATION.cff) to cite the software. The algorithms build on Christian Gaser's [CAT-Surface](https://github.com/ChristianGaser/CAT-Surface), including DARTEL work by John Ashburner. See [third-party notices](THIRD_PARTY_NOTICES.md) for attribution and source references.
+To cite this software, see [CITATION.cff](CITATION.cff). The algorithms follow Christian Gaser's [CAT-Surface](https://github.com/ChristianGaser/CAT-Surface), including DARTEL registration originally developed by John Ashburner. See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for full attribution and upstream source references.
 
 CAT-Surface GPU is licensed under [GPL-3.0-or-later](LICENSE).

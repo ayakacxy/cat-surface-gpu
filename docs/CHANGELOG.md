@@ -1,4 +1,4 @@
-# Project Changelog
+# Changelog
 
 [English](CHANGELOG.md) · [简体中文](CHANGELOG.zh-CN.md)
 
@@ -6,17 +6,17 @@
 
 ### Added
 
-- CPU execution on Linux, Windows and macOS.
-- MLX Metal backend for Apple Silicon.
-- Device selection in both commands and the `surf_to_sphere()` API.
-- CPU CI on Linux, Windows and macOS.
+- Cross-platform CPU backend (NumPy / Numba) for Linux, Windows, and macOS.
+- Apple Silicon Metal backend powered by MLX.
+- Unified device selection (`cuda`, `cuda:N`, `metal`, `cpu`, `auto`) in both CLI commands and `surf_to_sphere()`.
+- Cross-platform CPU CI across Linux, Windows, and macOS.
 
 ### Changed
 
-- Accelerated CUDA smoothing with shared-memory tiles.
-- Added FP32 feature solves and DARTEL while retaining FP64 geometry assembly and final exponentiation.
-- Cached fixed topology and target features; removed repeated input checks within registration.
-- Revised the English and Chinese guides and synchronized the packaged documentation.
+- Accelerated CUDA area smoothing with shared-memory tiles while keeping the ordered update schedule and 4,999 default sweeps.
+- Switched GPU feature solves and DARTEL updates to FP32 while keeping geometry assembly and final velocity exponentiation in FP64.
+- Added fixed-topology and target-feature caching and eliminated redundant validation passes during multi-run registration.
+- Refreshed English and Simplified Chinese documentation.
 
 [Release notes](RELEASE_v0.3.0.md) · [Benchmarks](BENCHMARKS_v0.3.0.md)
 
@@ -24,20 +24,20 @@
 
 ### Added
 
-- Python implementations of geometry, depth features, rotation, resampling and DARTEL registration.
-- Parameter classes and array APIs for spherical inflation and registration.
-- Degenerate-triangle checks and GIFTI metadata preservation.
+- Pure-Python implementations of surface geometry, sulcal depth features, initial rotation, spherical resampling, and DARTEL registration.
+- Parameter dataclasses and array-oriented Python APIs for inflation and registration.
+- Degenerate-triangle validation and GIFTI metadata preservation.
 
 ### Changed
 
-- Replaced PyTorch, Triton and bundled executables with NumPy, Numba and CuPy.
-- Updated the CAT-Surface reference to `b0c2aa23`.
-- Set the default registration solver to 40 FP64 PCG iterations.
-- Switched to a Python-only wheel and updated command options.
+- Replaced PyTorch, Triton, and bundled C helper binaries with NumPy, Numba, and CuPy.
+- Updated the upstream CAT-Surface reference to `b0c2aa23`.
+- Set the default registration linear solver to 40-iteration FP64 PCG.
+- Moved to a platform-independent `py3-none-any` wheel and streamlined CLI flags.
 
 ### Fixed
 
-- Division by zero when a fixed-iteration PCG solve reaches exactly zero residual.
+- Division by zero when a fixed-iteration PCG solve reaches an exact zero residual.
 
 [Release notes](RELEASE_v0.2.0.md) · [Benchmarks](BENCHMARKS_v0.2.0.md)
 
@@ -46,10 +46,10 @@
 ### Added
 
 - PyTorch/Triton spherical inflation and FP64 DARTEL registration.
-- Initial rotation, spherical resampling, averaging and GIFTI output.
-- Linux x86-64 CPU reference and helper programs based on CAT-Surface `628b6851`, with source and build scripts.
-- Command-line tools, Conda environment, CPU/CUDA tests and benchmarks.
-- Platform wheel, Linux bundle, source archives, dependency inventory and SHA-256 checksums.
+- Initial rotation, spherical resampling, pole averaging, and GIFTI output.
+- Linux x86-64 CPU reference and helper binaries built from CAT-Surface `628b6851`, with source archives and build scripts.
+- CLI tools, Conda environment definition, CPU/CUDA test suites, and benchmark scripts.
+- Platform wheel, Linux bundle, source archives, CycloneDX dependency inventory, and SHA-256 checksums.
 
 [Release notes](RELEASE_v0.1.0.md) · [Benchmarks](BENCHMARKS.md)
 

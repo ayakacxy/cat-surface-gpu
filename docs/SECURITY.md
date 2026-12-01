@@ -1,19 +1,17 @@
-# Security and Vulnerability Reporting
+# Security Policy
 
 [English](SECURITY.md) · [简体中文](SECURITY.zh-CN.md)
 
 ## Supported versions
 
-Security fixes target the latest stable release. Update to the latest release before reporting an issue that may already have been fixed.
+Security fixes are applied to the latest stable release. Please verify against the newest release before reporting an issue.
 
 ## Reporting a vulnerability
 
-Use [GitHub private vulnerability reporting](https://github.com/ayakacxy/cat-surface-gpu/security/advisories/new). Do not disclose an unpatched vulnerability in a public issue.
+Please report security issues privately through [GitHub private vulnerability reporting](https://github.com/ayakacxy/cat-surface-gpu/security/advisories/new) rather than opening a public issue.
 
-Include the affected version, environment, reproduction steps, and expected impact. Use synthetic inputs and remove credentials and personal data from logs. A minimal reproduction or suggested fix is helpful.
-
-The maintainers will review the report and coordinate a fix and public disclosure with the reporter.
+Include the affected version, environment details, reproduction steps, and potential impact. Use synthetic inputs and strip credentials or personal data from logs. Maintainers will review the report and coordinate remediation and disclosure.
 
 ## Data handling
 
-CAT-Surface GPU processes surface files locally. It does not collect telemetry or upload input data. GIFTI files are read through nibabel; computation uses NumPy/Numba, CuPy, or MLX, depending on the selected backend.
+CAT-Surface GPU processes all surface files locally and performs no telemetry or network uploads. GIFTI files are handled by `nibabel`, and numerical computation runs locally on NumPy/Numba, CuPy, or MLX.

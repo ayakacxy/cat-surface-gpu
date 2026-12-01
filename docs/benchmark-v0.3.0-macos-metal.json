@@ -1,0 +1,308 @@
+{
+  "date": "2026-12-01",
+  "environment": {
+    "platform": "macOS-27.2.1-arm64-arm-64bit",
+    "chip": "Apple M5",
+    "python": "3.11.14",
+    "threads": 8,
+    "dependencies": {
+      "numpy": "2.3.0",
+      "scipy": "1.17.1",
+      "numba": "0.64.0",
+      "nibabel": "5.3.3",
+      "mlx": "0.32.2"
+    },
+    "cat_reference_commit": "b0c2aa2395ea4957a331b9444fb54c7716b6572d",
+    "cat_reference_compiler": "Apple clang version 21.0.0 (clang-2100.4.1.1)"
+  },
+  "inputs": {
+    "source_surface": {
+      "name": "lh.white.gii",
+      "sha256": "e1dd522805779bbd0eac32e4b5f5af132e0f3050006f8ea112d872cc092c2e3f"
+    },
+    "source_sphere": {
+      "name": "lh.sphere.gii",
+      "sha256": "54c6683de21fae484e8eb41e6060dd3e1ae8260922ede6e356e9083f65a8d04b"
+    },
+    "target_surface": {
+      "name": "rh.white.gii",
+      "sha256": "f369693f5448669ae891f34b83a5fd0ee1de89ecb699ba8879a23b7b611b1037"
+    },
+    "target_sphere": {
+      "name": "rh.sphere.gii",
+      "sha256": "54c6683de21fae484e8eb41e6060dd3e1ae8260922ede6e356e9083f65a8d04b"
+    }
+  },
+  "cold": {
+    "sphere_metal": {
+      "name": "cold_sphere_metal",
+      "wall_seconds": 5.966950834001182
+    },
+    "warp_metal": {
+      "name": "cold_warp_metal",
+      "wall_seconds": 5.286597750004148
+    },
+    "sphere_cpu": {
+      "name": "cold_sphere_cpu",
+      "wall_seconds": 10.462491332989885
+    },
+    "warp_cpu": {
+      "name": "cold_warp_cpu",
+      "wall_seconds": 13.324410708999494
+    }
+  },
+  "runs": {
+    "sphere": {
+      "cat_c": [
+        {
+          "name": "sphere_cat_c_r1",
+          "wall_seconds": 36.84613275001175
+        },
+        {
+          "name": "sphere_cat_c_r2",
+          "wall_seconds": 36.78501687498647
+        },
+        {
+          "name": "sphere_cat_c_r3",
+          "wall_seconds": 36.589788084005704
+        }
+      ],
+      "metal": [
+        {
+          "name": "sphere_metal_r1",
+          "wall_seconds": 2.3315775409864727
+        },
+        {
+          "name": "sphere_metal_r2",
+          "wall_seconds": 2.1825263750215527
+        },
+        {
+          "name": "sphere_metal_r3",
+          "wall_seconds": 2.1640350419911556
+        }
+      ],
+      "cpu": [
+        {
+          "name": "sphere_cpu_r1",
+          "wall_seconds": 11.320691792003345
+        },
+        {
+          "name": "sphere_cpu_r2",
+          "wall_seconds": 10.5106665409985
+        },
+        {
+          "name": "sphere_cpu_r3",
+          "wall_seconds": 10.470608667004853
+        }
+      ]
+    },
+    "warp": {
+      "cat_c": [
+        {
+          "name": "warp_cat_c_r1",
+          "wall_seconds": 37.7122514169896
+        },
+        {
+          "name": "warp_cat_c_r2",
+          "wall_seconds": 42.087104959005956
+        },
+        {
+          "name": "warp_cat_c_r3",
+          "wall_seconds": 40.94203670800198
+        }
+      ],
+      "metal": [
+        {
+          "name": "warp_metal_r1",
+          "wall_seconds": 2.901243542000884
+        },
+        {
+          "name": "warp_metal_r2",
+          "wall_seconds": 2.963229415996466
+        },
+        {
+          "name": "warp_metal_r3",
+          "wall_seconds": 3.5433689999917988
+        }
+      ],
+      "cpu": [
+        {
+          "name": "warp_cpu_r1",
+          "wall_seconds": 9.986438583990093
+        },
+        {
+          "name": "warp_cpu_r2",
+          "wall_seconds": 11.0762533750094
+        },
+        {
+          "name": "warp_cpu_r3",
+          "wall_seconds": 12.70693233300699
+        }
+      ]
+    }
+  },
+  "summary": {
+    "sphere": {
+      "cat_c": {
+        "median": 36.78501687498647,
+        "min": 36.589788084005704,
+        "max": 36.84613275001175,
+        "runs": [
+          36.84613275001175,
+          36.78501687498647,
+          36.589788084005704
+        ]
+      },
+      "metal": {
+        "median": 2.1825263750215527,
+        "min": 2.1640350419911556,
+        "max": 2.3315775409864727,
+        "runs": [
+          2.3315775409864727,
+          2.1825263750215527,
+          2.1640350419911556
+        ],
+        "speedup_vs_cat_c": 16.854328678902316
+      },
+      "cpu": {
+        "median": 10.5106665409985,
+        "min": 10.470608667004853,
+        "max": 11.320691792003345,
+        "runs": [
+          11.320691792003345,
+          10.5106665409985,
+          10.470608667004853
+        ],
+        "speedup_vs_cat_c": 3.4997796506530534
+      }
+    },
+    "warp": {
+      "cat_c": {
+        "median": 40.94203670800198,
+        "min": 37.7122514169896,
+        "max": 42.087104959005956,
+        "runs": [
+          37.7122514169896,
+          42.087104959005956,
+          40.94203670800198
+        ]
+      },
+      "metal": {
+        "median": 2.963229415996466,
+        "min": 2.901243542000884,
+        "max": 3.5433689999917988,
+        "runs": [
+          2.901243542000884,
+          2.963229415996466,
+          3.5433689999917988
+        ],
+        "speedup_vs_cat_c": 13.816694882611413
+      },
+      "cpu": {
+        "median": 11.0762533750094,
+        "min": 9.986438583990093,
+        "max": 12.70693233300699,
+        "runs": [
+          9.986438583990093,
+          11.0762533750094,
+          12.70693233300699
+        ],
+        "speedup_vs_cat_c": 3.6963795718484302
+      }
+    }
+  },
+  "comparisons_vs_cat_c": {
+    "sphere_metal": {
+      "faces_exact": true,
+      "finite": true,
+      "vertices": 163842,
+      "triangles": 327680,
+      "ref_zero_area": 0,
+      "cand_zero_area": 0,
+      "coord_abs_diff": {
+        "max": 0.057770729064941406,
+        "mean": 0.01874927937676352,
+        "p99": 0.05011868476867676
+      },
+      "vertex_dist": {
+        "max": 0.06231125784277883,
+        "mean": 0.03648548451482656,
+        "p99": 0.06128920972599965
+      },
+      "angle_deg": {
+        "max": 0.04948217451983207,
+        "mean": 0.028973594080172898,
+        "p99": 0.04867055340753942
+      }
+    },
+    "sphere_cpu": {
+      "faces_exact": true,
+      "finite": true,
+      "vertices": 163842,
+      "triangles": 327680,
+      "ref_zero_area": 0,
+      "cand_zero_area": 0,
+      "coord_abs_diff": {
+        "max": 0.057765960693359375,
+        "mean": 0.01875033852128429,
+        "p99": 0.05011558532714844
+      },
+      "vertex_dist": {
+        "max": 0.062320685061211745,
+        "mean": 0.03648718287181952,
+        "p99": 0.061299848223108445
+      },
+      "angle_deg": {
+        "max": 0.04948966193147515,
+        "mean": 0.02897494338629622,
+        "p99": 0.0486790021740628
+      }
+    },
+    "warp_metal": {
+      "faces_exact": true,
+      "finite": true,
+      "vertices": 163842,
+      "triangles": 327680,
+      "ref_zero_area": 0,
+      "cand_zero_area": 0,
+      "coord_abs_diff": {
+        "max": 0.1662726290524006,
+        "mean": 0.012802645944811909,
+        "p99": 0.09654608927667141
+      },
+      "vertex_dist": {
+        "max": 0.16677264741190556,
+        "mean": 0.02756173281754724,
+        "p99": 0.1223577527184699
+      },
+      "angle_deg": {
+        "max": 9.566477289762652,
+        "mean": 1.5794475345338603,
+        "p99": 7.0149633795908315
+      }
+    },
+    "warp_cpu": {
+      "faces_exact": true,
+      "finite": true,
+      "vertices": 163842,
+      "triangles": 327680,
+      "ref_zero_area": 0,
+      "cand_zero_area": 0,
+      "coord_abs_diff": {
+        "max": 0.16615649685263634,
+        "mean": 0.012806384530658693,
+        "p99": 0.09652895200997591
+      },
+      "vertex_dist": {
+        "max": 0.16664906722114006,
+        "mean": 0.02756897907859446,
+        "p99": 0.12217885583354571
+      },
+      "angle_deg": {
+        "max": 9.559371813828406,
+        "mean": 1.579862870075287,
+        "p99": 7.004694247755556
+      }
+    }
+  }
+}

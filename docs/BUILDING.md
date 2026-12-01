@@ -2,23 +2,23 @@
 
 [English](BUILDING.md) · [简体中文](BUILDING.zh-CN.md)
 
-The package uses setuptools and requires Python 3.11 or newer. The wheel contains Python modules and embedded CUDA/Metal kernel source; backend libraries compile the kernels at runtime. Building a wheel does not require a GPU or a C/C++ compiler.
+CAT-Surface GPU is packaged with `setuptools` for Python 3.11+. The wheel ships pure Python modules together with embedded CUDA and Metal kernel source, which CuPy and MLX compile at runtime—building a wheel requires neither a GPU nor a C/C++ toolchain.
 
-Prebuilt packages are available on the [Releases page](https://github.com/ayakacxy/cat-surface-gpu/releases/latest).
+Prebuilt wheels and source archives are published on the [Releases page](https://github.com/ayakacxy/cat-surface-gpu/releases/latest).
 
-## Install a release wheel
+## Installing a release wheel
 
-Download the wheel from the release assets, then install it in your Python environment:
+Download the wheel from Releases and install it into your Python environment:
 
 ```bash
 python -m pip install ./cat_surface_gpu-0.3.0-py3-none-any.whl
 ```
 
-This installs CPU support. For GPU execution, also install `cupy-cuda12x>=13` for CUDA 12 or `mlx>=0.31` for Apple Silicon Metal. See the [backend requirements](../README.md#install).
+The base wheel includes CPU support. For GPU acceleration, also install `cupy-cuda12x>=13` (NVIDIA CUDA 12) or `mlx>=0.31` (Apple Silicon Metal); see [Installation](../README.md#install) for details.
 
 ## Prepare the environment
 
-Clone the repository, enter its directory, and create a virtual environment:
+Clone the repository and create a virtual environment:
 
 ```bash
 git clone https://github.com/ayakacxy/cat-surface-gpu.git
@@ -26,7 +26,7 @@ cd cat-surface-gpu
 python -m venv .venv
 ```
 
-On Linux or macOS:
+Linux / macOS:
 
 ```bash
 source .venv/bin/activate
@@ -39,7 +39,7 @@ export CUPY_CACHE_DIR="$XDG_CACHE_HOME/cupy"
 export CAT_SURFACE_CACHE_ROOT="$XDG_CACHE_HOME/cat-surface"
 ```
 
-On Windows PowerShell:
+Windows PowerShell:
 
 ```powershell
 .\.venv\Scripts\Activate.ps1
@@ -53,26 +53,26 @@ $env:CUPY_CACHE_DIR = "$buildDir/cache/cupy"
 $env:CAT_SURFACE_CACHE_ROOT = "$buildDir/cache/cat-surface"
 ```
 
-Temporary files, configured caches and release archives are stored under `.work/build`. Install the development dependencies:
+This keeps temporary files, caches, and build artifacts under `.work/build`. Next, install in editable mode with development dependencies:
 
 ```bash
 python -m pip install -e ".[test]"
 ```
 
-The base installation supports CPU execution. Add `.[cuda]` for NVIDIA CUDA on Linux or Windows, or `.[metal]` for Apple Silicon macOS. See the [installation guide](../README.md#install) for backend requirements.
+Add `.[cuda]` for NVIDIA CUDA (Linux/Windows) or `.[metal]` for Apple Silicon macOS.
 
-## Build and inspect the package
+## Build and verify the package
 
-The following commands work on all three platforms:
+These commands work identically across Linux, macOS, and Windows:
 
 ```bash
 python -m build --outdir .work/build/dist
 python scripts/verify_release.py --wheel .work/build/dist/cat_surface_gpu-0.3.0-py3-none-any.whl
 ```
 
-The build produces a wheel and a source archive. The `py3-none-any` wheel is platform-independent; NumPy, Numba, CuPy, and MLX provide their own platform-specific dependencies. The source archive also includes tests, tools, documentation, and license notices. Anatomical surfaces and templates are supplied separately by the user.
+`python -m build` produces a platform-independent `py3-none-any` wheel and a source archive (including tests, tools, docs, and license notices). Platform-specific native libraries are provided by NumPy, Numba, CuPy, and MLX.
 
-To check the installed command-line entry points:
+To verify the installed CLI entry points:
 
 ```bash
 python -m pip install --force-reinstall --no-deps .work/build/dist/cat_surface_gpu-0.3.0-py3-none-any.whl
@@ -80,7 +80,7 @@ cat-surf2sphere-gpu --help
 cat-surfwarp-gpu --help
 ```
 
-## Development checks
+## Running checks and tests
 
 ```bash
 python scripts/verify_release.py
@@ -89,26 +89,28 @@ python -m ruff format --check src tests tools scripts setup.py
 python -m pytest -q --basetemp .work/build/pytest -o cache_dir=.work/build/cache/pytest
 ```
 
-GPU tests run when the required hardware and backend are available. Otherwise, pytest reports them as skipped. CI runs CPU tests, package checks, and command-line checks on Linux, Windows, and macOS. Numerical comparisons and timing procedures are described in [reproducibility](REPRODUCIBILITY.md).
+GPU tests run automatically when the matching hardware and backend are installed, and are skipped otherwise. GitHub Actions CI runs CPU tests, package checks, and CLI checks across Linux, Windows, and macOS.
 
-## Assemble release assets
+## Assembling release assets
 
-After building the wheel and source archive, place the CAT-Surface source archive identified by [UPSTREAM.lock](../UPSTREAM.lock) under `.work/build/source/`. Then run:
+Place the pinned CAT-Surface source archive listed in [UPSTREAM.lock](../UPSTREAM.lock) under `.work/build/source/`, then run:
 
 ```bash
-python scripts/build_release_artifacts.py --upstream-archive .work/build/source/CAT-Surface-b0c2aa2395ea4957a331b9444fb54c7716b6572d.tar.gz --dist .work/build/dist
+python scripts/build_release_artifacts.py \
+  --upstream-archive .work/build/source/CAT-Surface-b0c2aa2395ea4957a331b9444fb54c7716b6572d.tar.gz \
+  --dist .work/build/dist
 ```
 
-The script checks the archive hash and prepares:
+The script verifies the upstream archive hash and assembles:
 
 | Asset | Contents |
 | --- | --- |
-| `cat_surface_gpu-0.3.0-py3-none-any.whl` | Installable Python package |
+| `cat_surface_gpu-0.3.0-py3-none-any.whl` | Installable Python wheel |
 | `cat_surface_gpu-0.3.0.tar.gz` | Project source distribution |
-| `CAT-Surface-<commit>.tar.gz` | Pinned algorithm reference source |
-| `cat-surface-gpu-0.3.0.cdx.json` | CycloneDX dependency inventory |
-| `SHA256SUMS` | SHA-256 hashes of the four assets above |
+| `CAT-Surface-<commit>.tar.gz` | Pinned upstream CAT-Surface source archive |
+| `cat-surface-gpu-0.3.0.cdx.json` | CycloneDX SBOM / dependency inventory |
+| `SHA256SUMS` | SHA-256 checksums for all four assets above |
 
-The reference source archive is distributed for source access and attribution; it is not installed by the wheel. [Third-party notices](../THIRD_PARTY_NOTICES.md) describe its license and role.
+The upstream source archive is distributed alongside releases for source access and GPL attribution; see [Third-party notices](../THIRD_PARTY_NOTICES.md).
 
 [Documentation](README.md) · [Project README](../README.md)

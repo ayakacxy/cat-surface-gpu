@@ -4,27 +4,27 @@
 
 Released on 2026-10-13.
 
-This release replaces the PyTorch/Triton implementation and bundled CAT executables with Python, NumPy, Numba and CuPy.
+v0.2.0 rewrites spherical inflation and registration as a standalone Python package using NumPy, Numba, and CuPy, replacing the v0.1 PyTorch/Triton implementation and bundled CAT executables.
 
-## Changes
+## Key changes
 
-- Implements spherical inflation, depth features, initial rotation, spherical resampling, DARTEL registration, averaging and GIFTI output in Python.
-- Adds the `Surf2SphereParameters`, `SurfWarpParameters`, `surf_to_sphere_cupy()` and `surfwarp_cupy()` APIs.
-- Retains the `cat-surf2sphere-gpu` and `cat-surfwarp-gpu` commands, with progress reporting and updated backend options.
-- Preserves GIFTI metadata and rejects zero-area triangles in input and output meshes.
-- Fixes division by zero when a fixed-iteration PCG solve reaches exactly zero residual.
-- Ships a Python-only wheel, source archive, pinned CAT-Surface source, dependency inventory and SHA-256 checksums.
+- Implemented spherical inflation, sulcal depth features, initial rigid rotation, spherical resampling, DARTEL registration, pole averaging, and GIFTI I/O in Python.
+- Added `Surf2SphereParameters`, `SurfWarpParameters`, `surf_to_sphere_cupy()`, and `surfwarp_cupy()`.
+- Retained the `cat-surf2sphere-gpu` and `cat-surfwarp-gpu` CLI tools with progress reporting and streamlined options.
+- Added GIFTI metadata preservation and degenerate-triangle validation.
+- Fixed division by zero when fixed-iteration PCG reaches an exact zero residual.
+- Distributed a pure-Python wheel, source archive, pinned upstream CAT-Surface source, CycloneDX inventory, and SHA-256 checksums.
 
 ## Compatibility
 
-The full workflow requires Python 3.11 or later, an NVIDIA GPU and a matching CuPy installation. PyTorch, Triton and the bundled CAT helper programs are no longer required. The Python API and backend options changed; see the [version-specific migration guide](https://github.com/ayakacxy/cat-surface-gpu/blob/v0.2.0/docs/MIGRATION.md).
+Requires Python 3.11+, an NVIDIA GPU, and a matching CuPy installation; PyTorch, Triton, and bundled CAT helpers are no longer needed. See the [v0.2.0 migration guide](https://github.com/ayakacxy/cat-surface-gpu/blob/v0.2.0/docs/MIGRATION.md) for CLI and API changes.
 
-The CAT-Surface reference is `b0c2aa2395ea4957a331b9444fb54c7716b6572d`. Registration defaults to 40 FP64 PCG iterations per linear solve. This differs from the reference's FMG solver.
+The algorithm reference is CAT-Surface `b0c2aa2395ea4957a331b9444fb54c7716b6572d`. Registration defaults to 40-iteration FP64 PCG (with FMG also available).
 
-## Validation and benchmarks
+## Verification and benchmarks
 
-The RTX 2080 Ti test suite passed all 57 tests, including eight CUDA tests. Both installed commands completed a workflow on fsaverage templates, passing the generated sphere to registration. Outputs retained 163,842 vertices and 327,680 triangles, with finite coordinates, unchanged triangle arrays and no zero-area triangles.
+All 57 tests (including 8 CUDA tests) passed on an RTX 2080 Ti, and both CLI commands completed end-to-end on 163,842-vertex `fsaverage` meshes with exact triangle preservation and valid finite geometry.
 
-A subsequent benchmark measured complete commands in three fresh processes with populated caches. GPU medians were 10.340 seconds for sphere generation, 32.550 seconds for PCG registration and 164.697 seconds for FMG registration. The [benchmark report](BENCHMARKS_v0.2.0.md) includes CPU comparisons, solver differences, first-call costs and reproduction commands. The [validation record](validation-v0.2.0.json) contains input hashes and settings.
+In post-release fresh-process benchmarks with warm caches, GPU medians were **10.340 s** for sphere generation (20.96× faster than the 216.722 s CAT-Surface C CPU reference), **32.550 s** for PCG registration (5.60× faster than the 182.182 s C reference), and **164.697 s** for FMG registration. See [v0.2.0 Benchmarks](BENCHMARKS_v0.2.0.md) and [validation-v0.2.0.json](validation-v0.2.0.json).
 
-[Download v0.2.0](https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.2.0) · [Installation for this release](https://github.com/ayakacxy/cat-surface-gpu/blob/v0.2.0/README.md)
+[Download v0.2.0](https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.2.0) · [Installation](https://github.com/ayakacxy/cat-surface-gpu/blob/v0.2.0/README.md)

@@ -1,14 +1,12 @@
-# 支持与问题咨询
+# 支持与反馈
 
 [English](SUPPORT.md) · [简体中文](SUPPORT.zh-CN.md)
 
-- **安装和使用问题：**在 [GitHub Discussions](https://github.com/ayakacxy/cat-surface-gpu/discussions) 中提问。
-- **软件缺陷：**提交[缺陷报告](https://github.com/ayakacxy/cat-surface-gpu/issues/new?template=bug_report.yml)。
-- **性能问题：**使用[性能报告模板](https://github.com/ayakacxy/cat-surface-gpu/issues/new?template=performance.yml)。
-- **安全漏洞：**按[安全政策](SECURITY.zh-CN.md)提交。
+- **安装与使用咨询**：[GitHub Discussions](https://github.com/ayakacxy/cat-surface-gpu/discussions)
+- **缺陷报告**：[提交缺陷报告](https://github.com/ayakacxy/cat-surface-gpu/issues/new?template=bug_report.yml)
+- **性能反馈**：[提交性能报告](https://github.com/ayakacxy/cat-surface-gpu/issues/new?template=performance.yml)
+- **安全漏洞**：请参阅[安全政策](SECURITY.zh-CN.md)
 
-提交前请先搜索已有的讨论和 issue。报告中应包含软件包版本、操作系统、CPU 或 GPU、所选后端、完整命令和报错信息。尽量提供一个小规模的合成示例，方便其他人复现问题。
+提问或反馈前建议先检索已有讨论和 issue。请附上软件包版本、操作系统、CPU/GPU 型号、所选后端、完整命令及报错日志；如能提供小型合成复现示例将更便于定位。
 
-性能报告还应说明表面大小、求解器设置、缓存状态，以及耗时包含哪些步骤，详见[复现指南](REPRODUCIBILITY.zh-CN.md)。
-
-公开报告建议使用英文，方便更多贡献者参与；也欢迎使用中文。分享日志前请移除凭据和身份信息，不要上传患者影像或可识别身份的表面数据。
+反馈性能问题时，请补充网格规模、求解器参数、缓存状态和计时范围（参考[复现指南](REPRODUCIBILITY.zh-CN.md)）。中英文均欢迎，公开讨论推荐使用英文以便更多开发者参与。分享日志或文件前请移除敏感凭据与可识别的患者信息。
