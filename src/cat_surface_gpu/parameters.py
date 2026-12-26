@@ -97,11 +97,15 @@ class SurfWarpParameters:
         }
         for name, supported in fixed.items():
             if getattr(self, name) != supported:
-                raise ValueError(f"Current implementation only supports {name}={supported}")
+                raise ValueError(
+                    f"Current implementation only supports {name}={supported}"
+                )
         if self.steps > 2 or any(
             kind != 5 for kind in self.curvature_types[: self.steps]
         ):
-            raise ValueError("Current implementation supports one or two levels of type-5 curvature features")
+            raise ValueError(
+                "Current implementation supports one or two levels of type-5 curvature features"
+            )
 
     def dartel_schedule(self) -> tuple[dict[str, float | int], ...]:
         """Generate the DARTEL parameter schedule according to the official loop rules."""

@@ -4,7 +4,7 @@
 
 本目录提供项目使用、开发和社区说明，每份文档均有中英文版本。
 
-- v0.4.0 版本说明：[简体中文](RELEASE_v0.4.0.zh-CN.md) · [English](RELEASE_v0.4.0.md)
+- v0.5.0 版本说明：[简体中文](RELEASE_v0.5.0.zh-CN.md) · [English](RELEASE_v0.5.0.md)
 - 构建与安装：[简体中文](BUILDING.zh-CN.md) · [English](BUILDING.md)
 - 实现说明与 Python 接口：[简体中文](IMPLEMENTATION.zh-CN.md) · [English](IMPLEMENTATION.md)
 - 性能与输出比较：[简体中文](BENCHMARKS_v0.4.0.zh-CN.md) · [English](BENCHMARKS_v0.4.0.md)
@@ -19,6 +19,7 @@
 
 ## 历史记录
 
+- v0.4.0 版本说明：[简体中文](RELEASE_v0.4.0.zh-CN.md) · [English](RELEASE_v0.4.0.md)
 - v0.3.0 版本说明：[简体中文](RELEASE_v0.3.0.zh-CN.md) · [English](RELEASE_v0.3.0.md)
 - v0.3.0 性能记录：[简体中文](BENCHMARKS_v0.3.0.zh-CN.md) · [English](BENCHMARKS_v0.3.0.md)
 

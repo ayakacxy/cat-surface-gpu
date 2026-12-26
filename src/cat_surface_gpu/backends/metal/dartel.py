@@ -4,20 +4,8 @@ from functools import lru_cache
 
 import numpy as np
 
+from cat_surface_gpu._kernels import compose_kernel_sources, load_kernel
 from .surf2sphere import _mlx
-
-
-_APPLY = r"""
-uint i=thread_position_in_grid.x;
-uint H=uint(field_shape[1]),W=uint(field_shape[2]),N=H*W;
-if(i>=N)return;
-uint x=i%W,y=i/W;
-uint left=y*W+(x==0?W-1:x-1),right=y*W+(x+1==W?0:x+1);
-uint up=(y==0?0:y-1)*W+x,down=(y+1==H?y:y+1)*W+x;
-float a=field[i],b=field[N+i],mu=parameters[0],center=4.0f*mu+parameters[1];
-output[i]=(center*a-mu*((field[left]+field[right])+field[up]+field[down]))+hessian[i]*a+hessian[2*N+i]*b;
-output[N+i]=(center*b-mu*((field[N+left]+field[N+right])+field[N+up]+field[N+down]))+hessian[N+i]*b+hessian[2*N+i]*a;
-"""
 
 
 @lru_cache(maxsize=1)
@@ -27,7 +15,7 @@ def _apply_kernel():
         name="cat_membrane_apply_fp32",
         input_names=["field", "hessian", "parameters"],
         output_names=["output"],
-        source=_APPLY,
+        source=load_kernel(__package__, "dartel_apply.metal"),
         compile_options={"math_mode": "safe"},
     )
 
@@ -62,51 +50,6 @@ def _precondition(residual, inverse):
     )
 
 
-_REDUCE = r"""
-threadgroup float scratch[4];
-uint lane=thread_position_in_threadgroup.x;
-// Apple Metal SIMD groups have 32 threads; a 128-thread block needs only one barrier.
-float subtotal=simd_sum(contribution);
-if(lane%32==0)scratch[lane/32]=subtotal;
-threadgroup_barrier(mem_flags::mem_threadgroup);
-float total=simd_sum(lane<4?scratch[lane]:0.0f);
-if(lane==0)partial[threadgroup_position_in_grid.x]=total;
-"""
-_APPLY_REDUCE = (
-    r"""
-uint i=thread_position_in_grid.x;
-uint H=uint(field_shape[1]),W=uint(field_shape[2]),N=H*W;
-float contribution=0.0f;
-if(i<N){
- uint x=i%W,y=i/W;
- uint left=y*W+(x==0?W-1:x-1),right=y*W+(x+1==W?0:x+1);
- uint up=(y==0?0:y-1)*W+x,down=(y+1==H?y:y+1)*W+x;
- float a=field[i],b=field[N+i],mu=parameters[0],center=4.0f*mu+parameters[1];
- float v0=(center*a-mu*((field[left]+field[right])+field[up]+field[down]))+hessian[i]*a+hessian[2*N+i]*b;
- float v1=(center*b-mu*((field[N+left]+field[N+right])+field[N+up]+field[N+down]))+hessian[N+i]*b+hessian[2*N+i]*a;
- output[i]=v0;output[N+i]=v1;contribution=a*v0+b*v1;
-}
-"""
-    + _REDUCE
-)
-_UPDATE_REDUCE = (
-    r"""
-uint i=thread_position_in_grid.x,N=uint(solution_shape[1])*uint(solution_shape[2]);
-float contribution=0.0f;
-if(i<N){
- float step=scalars[0]/metal::max(scalars[1],1e-30f);
- float r0=residual[i]-step*applied[i],r1=residual[N+i]-step*applied[N+i];
- float z0=inverse[i]*r0+inverse[2*N+i]*r1;
- float z1=inverse[N+i]*r1+inverse[2*N+i]*r0;
- out_solution[i]=solution[i]+step*direction[i];out_solution[N+i]=solution[N+i]+step*direction[N+i];
- out_residual[i]=r0;out_residual[N+i]=r1;out_z[i]=z0;out_z[N+i]=z1;
- contribution=r0*z0+r1*z1;
-}
-"""
-    + _REDUCE
-)
-
-
 @lru_cache(maxsize=1)
 def _fused_kernels():
     mx = _mlx()
@@ -114,7 +57,9 @@ def _fused_kernels():
         name="cat_pcg_apply_reduce",
         input_names=["field", "hessian", "parameters"],
         output_names=["output", "partial"],
-        source=_APPLY_REDUCE,
+        source=compose_kernel_sources(
+            __package__, ("dartel_apply_reduce.metal", "dartel_reduce.metal")
+        ),
         compile_options={"math_mode": "safe"},
     )
     update = mx.fast.metal_kernel(
@@ -128,7 +73,9 @@ def _fused_kernels():
             "scalars",
         ],
         output_names=["out_solution", "out_residual", "out_z", "partial"],
-        source=_UPDATE_REDUCE,
+        source=compose_kernel_sources(
+            __package__, ("dartel_update_reduce.metal", "dartel_reduce.metal")
+        ),
         compile_options={"math_mode": "safe"},
     )
     return apply, update

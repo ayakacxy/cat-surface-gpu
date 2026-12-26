@@ -26,7 +26,9 @@ class GiftiSurface:
         if faces.ndim != 2 or faces.shape[1] != 3:
             raise ValueError("faces array must have shape (M, 3)")
         if len(vertices) < 4 or len(faces) < 4:
-            raise ValueError("A closed surface requires at least 4 vertices and 4 triangles")
+            raise ValueError(
+                "A closed surface requires at least 4 vertices and 4 triangles"
+            )
         if not np.isfinite(vertices).all():
             raise ValueError("vertices array contains non-finite values")
         if not np.issubdtype(faces.dtype, np.integer):
@@ -76,7 +78,9 @@ def load_gifti_surface(path: str | Path) -> GiftiSurface:
     pointset = image.get_arrays_from_intent("NIFTI_INTENT_POINTSET")
     triangles = image.get_arrays_from_intent("NIFTI_INTENT_TRIANGLE")
     if len(pointset) != 1 or len(triangles) != 1:
-        raise ValueError(f"GIFTI must contain exactly one pointset and one triangle array: {path}")
+        raise ValueError(
+            f"GIFTI must contain exactly one pointset and one triangle array: {path}"
+        )
     return GiftiSurface(
         vertices=np.ascontiguousarray(pointset[0].data, dtype=np.float32),
         faces=np.ascontiguousarray(triangles[0].data),

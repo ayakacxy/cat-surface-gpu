@@ -2,6 +2,17 @@
 
 [English](CHANGELOG.md) · [简体中文](CHANGELOG.zh-CN.md)
 
+## [0.5.0] - 2026-12-26
+
+### Changed
+
+- Extracted all inline CUDA (11 `.cuh` files) and Metal (22 `.metal` files) GPU kernel sources from Python modules into standalone subpackages under `backends/cuda/kernels/` and `backends/metal/kernels/`, loaded on demand through `cat_surface_gpu._kernels`.
+- Moved the CUDA DARTEL kernels and fused PCG solver out of `dartel.py` into `backends/cuda/dartel.py`, keeping CPU and CUDA code paths cleanly separated.
+- Updated `pyproject.toml`, `MANIFEST.in`, `scripts/verify_release.py`, and CI wheel verification so packaged wheels and source archives explicitly include and validate all kernel source files.
+- Updated implementation and build documentation to reflect the modular kernel layout; all CLI options, Python APIs, numerical algorithms, and performance characteristics remain unchanged from v0.4.0.
+
+[Release notes](RELEASE_v0.5.0.md) · [Benchmarks (v0.4.0)](BENCHMARKS_v0.4.0.md)
+
 ## [0.4.0] - 2026-12-01
 
 ### Changed
@@ -66,6 +77,7 @@
 
 [Release notes](RELEASE_v0.1.0.md) · [Benchmarks](BENCHMARKS.md)
 
+[0.5.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.5.0
 [0.4.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.4.0
 [0.3.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.2.0

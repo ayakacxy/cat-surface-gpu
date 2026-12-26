@@ -139,8 +139,8 @@ Metal 后端要求 `solver_backend="pcg"` 且 `pcg_check_interval=0`。调小 `r
 - **球面膨胀**：依次完成解剖表面平滑、球面投影与保面积平滑迭代。
 - **球面配准**：先估计初始刚性旋转，再将沟回深度特征重采样至球面网格，求解 DARTEL 速度场并将形变映射回源顶点（默认开启多轮配准和极点平均）。
 
-CPU 后端基于 NumPy 和 Numba 实现；CUDA 内核内嵌于 Python 模块中并由 CuPy 即时编译；Metal 后端通过 MLX 执行。默认的 CUDA 与 Metal 配准路径在特征求解和 DARTEL 更新中使用 FP32，在几何装配和最终速度场指数映射中保持 FP64 精度。
+CPU 后端基于 NumPy 和 Numba 实现；CUDA 与 Metal 内核源码分别以独立 `.cuh` 与 `.metal` 文件存放于 `backends/cuda/kernels/` 和 `backends/metal/kernels/`，通过 `cat_surface_gpu._kernels` 按需加载并由 CuPy 和 MLX 即时编译执行，CUDA DARTEL 内核与融合 PCG 求解器位于 `backends/cuda/dartel.py`。默认的 CUDA 与 Metal 配准路径在特征求解和 DARTEL 更新中使用 FP32，在几何装配和最终速度场指数映射中保持 FP64 精度。
 
-算法以 [CAT-Surface `b0c2aa23`](https://github.com/ChristianGaser/CAT-Surface/tree/b0c2aa2395ea4957a331b9444fb54c7716b6572d) 为参考。上游实现采用全多重网格法（FMG），本项目为适配 GPU 并行计算默认采用预条件共轭梯度法（PCG），同时在 CPU 和 CUDA 后端保留了 FMG 选项。对比规范见[复现指南](REPRODUCIBILITY.zh-CN.md)，实测性能见[性能报告](BENCHMARKS_v0.3.0.zh-CN.md)。
+算法以 [CAT-Surface `b0c2aa23`](https://github.com/ChristianGaser/CAT-Surface/tree/b0c2aa2395ea4957a331b9444fb54c7716b6572d) 为参考。上游实现采用全多重网格法（FMG），本项目为适配 GPU 并行计算默认采用预条件共轭梯度法（PCG），同时在 CPU 和 CUDA 后端保留了 FMG 选项。对比规范见[复现指南](REPRODUCIBILITY.zh-CN.md)，实测性能见[性能报告](BENCHMARKS_v0.4.0.zh-CN.md)。
 
 [文档目录](README.zh-CN.md) · [项目首页](../README.zh-CN.md)

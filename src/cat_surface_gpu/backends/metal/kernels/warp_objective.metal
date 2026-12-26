@@ -1,0 +1,13 @@
+int i=int(thread_position_in_grid.x),h=int(source_shape[0]),w=int(source_shape[1]),n=h*w;
+if(i>=n)return;Stencil s=stencil(displacement,i,n,w,h);
+float a=small_jacobian[i],b=small_jacobian[n+i],c=small_jacobian[2*n+i],d=small_jacobian[3*n+i];
+float inv=1.0f/(a*d-b*c),i00=d*inv,i01=-c*inv,i10=-b*inv,i11=a*inv;
+float q00=jacobian[i],q01=jacobian[2*n+i],q10=jacobian[n+i],q11=jacobian[3*n+i];
+float r00=q00*i00+q01*i10,r01=q10*i00+q11*i10,r10=q00*i01+q01*i11,r11=q10*i01+q11*i11;
+float k22=source[s.a],k12=source[s.b],k21=source[s.c],k11=source[s.d],fx=s.fx,fy=s.fy;
+float top=k11*fx+k21*(1-fx),bottom=k12*fx+k22*(1-fx);
+float delta=top*fy+bottom*(1-fy)-target[i];
+float dx=(k11-k21)*fy+(k12-k22)*(1-fy),dy=top-bottom;
+float gx=r00*dx+r01*dy,gy=r10*dx+r11*dy;
+gradient[i]=gx*delta;gradient[n+i]=gy*delta;
+hessian[i]=gx*gx;hessian[n+i]=gy*gy;hessian[2*n+i]=gx*gy;errors[i]=0.5f*delta*delta;

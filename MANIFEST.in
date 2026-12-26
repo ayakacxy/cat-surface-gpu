@@ -9,6 +9,7 @@ include UPSTREAM.lock
 recursive-include .github *.md *.yml
 recursive-include docs *.md *.json
 recursive-include scripts *.py
+recursive-include src *.cuh *.cu *.metal
 recursive-include tests *.py
 recursive-include tools *.py
 recursive-include upstream *.txt *.json

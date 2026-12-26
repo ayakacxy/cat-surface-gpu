@@ -4,7 +4,7 @@
 
 Guides for using, developing and contributing to CAT-Surface GPU are available in English and Simplified Chinese.
 
-- v0.4.0 release notes: [English](RELEASE_v0.4.0.md) · [简体中文](RELEASE_v0.4.0.zh-CN.md)
+- v0.5.0 release notes: [English](RELEASE_v0.5.0.md) · [简体中文](RELEASE_v0.5.0.zh-CN.md)
 - Building and installation: [English](BUILDING.md) · [简体中文](BUILDING.zh-CN.md)
 - Implementation and Python API: [English](IMPLEMENTATION.md) · [简体中文](IMPLEMENTATION.zh-CN.md)
 - Performance and output comparisons: [English](BENCHMARKS_v0.4.0.md) · [简体中文](BENCHMARKS_v0.4.0.zh-CN.md)
@@ -19,6 +19,7 @@ Guides for using, developing and contributing to CAT-Surface GPU are available i
 
 ## Historical records
 
+- v0.4.0 release notes: [English](RELEASE_v0.4.0.md) · [简体中文](RELEASE_v0.4.0.zh-CN.md)
 - v0.3.0 release notes: [English](RELEASE_v0.3.0.md) · [简体中文](RELEASE_v0.3.0.zh-CN.md)
 - v0.3.0 benchmarks: [English](BENCHMARKS_v0.3.0.md) · [简体中文](BENCHMARKS_v0.3.0.zh-CN.md)
 

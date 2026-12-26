@@ -42,18 +42,24 @@ def _cuda_device(name: str):
 
     match = re.fullmatch(r"cuda(?::(\d+))?", name)
     if match is None:
-        raise ValueError("Full spherical pipeline requires CUDA; --device must be cuda or cuda:N")
+        raise ValueError(
+            "Full spherical pipeline requires CUDA; --device must be cuda or cuda:N"
+        )
     try:
         import cupy as cp
     except ImportError as error:
-        raise RuntimeError("CuPy is not installed; install a CuPy package matching local CUDA") from error
+        raise RuntimeError(
+            "CuPy is not installed; install a CuPy package matching local CUDA"
+        ) from error
     device_id = int(match.group(1) or 0)
     try:
         count = cp.cuda.runtime.getDeviceCount()
     except cp.cuda.runtime.CUDARuntimeError as error:
         raise RuntimeError(f"Failed to initialize CUDA: {error}") from error
     if device_id >= count:
-        raise ValueError(f"CUDA device {device_id} does not exist; detected {count} device(s)")
+        raise ValueError(
+            f"CUDA device {device_id} does not exist; detected {count} device(s)"
+        )
     return cp.cuda.Device(device_id)
 
 
@@ -90,7 +96,9 @@ def _paired_surfaces(surface_path: Path, sphere_path: Path, name: str):
     if surface.vertices.shape != sphere.vertices.shape:
         raise ValueError(f"{name} surface and sphere have mismatched vertex counts")
     if not np.array_equal(surface.faces, sphere.faces):
-        raise ValueError(f"{name} surface and sphere have mismatched triangle indices or order")
+        raise ValueError(
+            f"{name} surface and sphere have mismatched triangle indices or order"
+        )
     build_resampling_topology(surface.faces, len(surface.vertices), binary_cache=True)
     return surface, sphere
 

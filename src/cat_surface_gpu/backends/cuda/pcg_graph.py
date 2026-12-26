@@ -9,7 +9,7 @@ class FixedPCG:
 
     def __init__(self, shape, mu, identity_weight, iterations):
         import cupy as cp
-        from cat_surface_gpu.dartel import _get_pcg_kernels
+        from cat_surface_gpu.backends.cuda.dartel import _get_pcg_kernels
 
         self.cp = cp
         self.shape = shape

@@ -73,7 +73,9 @@ def _validate_inputs(
         GiftiSurface(vertices, faces)
         GiftiSurface(sphere, faces)
         if np.asarray(vertices).shape != np.asarray(sphere).shape:
-            raise ValueError(f"{name} surface and sphere must have the same vertex count")
+            raise ValueError(
+                f"{name} surface and sphere must have the same vertex count"
+            )
     for name, value in (
         ("solver_iterations", solver_iterations),
         ("rotation_point_chunk", rotation_point_chunk),
@@ -156,7 +158,9 @@ def _initial_rotation_cupy(
     resampled_target_sphere = target_resampler.apply(target_sphere_vertices)
     common_faces = source_resampler.target_faces
     if not np.array_equal(common_faces, target_resampler.target_faces):
-        raise RuntimeError("Source and target standard sphere faces mismatch during initial rotation")
+        raise RuntimeError(
+            "Source and target standard sphere faces mismatch during initial rotation"
+        )
     topology = (
         smoothing_topology
         if smoothing_topology is not None
@@ -480,7 +484,9 @@ def _surfwarp_single_run(
     if options.average or options.runs != 1:
         raise ValueError("Single-run entry point requires average=False and runs=1")
     if options.multires_levels != 0:
-        raise NotImplementedError("multires is not implemented for the single-run entry point")
+        raise NotImplementedError(
+            "multires is not implemented for the single-run entry point"
+        )
     if any(kind != 5 for kind in options.curvature_types[: options.steps]):
         raise NotImplementedError("Single-run entry point only implements curvtype=5")
 
@@ -787,9 +793,13 @@ def surfwarp_cupy(
 
     options = parameters if parameters is not None else SurfWarpParameters()
     if options.multires_levels != 0:
-        raise NotImplementedError("multires is not implemented for the full entry point")
+        raise NotImplementedError(
+            "multires is not implemented for the full entry point"
+        )
     if any(kind != 5 for kind in options.curvature_types[: options.steps]):
-        raise NotImplementedError("Full entry point only implements curvtype=5 for the first two levels")
+        raise NotImplementedError(
+            "Full entry point only implements curvtype=5 for the first two levels"
+        )
 
     started = time.perf_counter()
     working_source_sphere = _normalise_sphere(source_sphere_vertices)

@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "cat-surface-gpu"
-version = "0.4.0"
+version = "0.5.0"
 description = "Python CAT-Surface spherical inflation and registration for CPU, CUDA and Metal"
 readme = "README.md"
 requires-python = ">=3.11"
@@ -62,6 +62,9 @@ Documentation = "https://github.com/ayakacxy/cat-surface-gpu#readme"
 
 [tool.setuptools.packages.find]
 where = ["src"]
+
+[tool.setuptools.package-data]
+"*" = ["*.cuh", "*.cu", "*.metal"]
 
 [tool.pytest.ini_options]
 pythonpath = ["src"]

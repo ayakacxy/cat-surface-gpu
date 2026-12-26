@@ -2,6 +2,17 @@
 
 [English](CHANGELOG.md) · [简体中文](CHANGELOG.zh-CN.md)
 
+## [0.5.0] - 2026-12-26
+
+### 改进
+
+- 将全部内嵌于 Python 模块中的 CUDA（11 个 `.cuh` 文件）与 Metal（22 个 `.metal` 文件）GPU 内核源码抽离至 `backends/cuda/kernels/` 和 `backends/metal/kernels/` 独立子包，并通过 `cat_surface_gpu._kernels` 按需缓存加载。
+- 将 CUDA DARTEL 内核与融合 PCG 求解器从 `dartel.py` 拆分至 `backends/cuda/dartel.py`，进一步分离 CPU 与 CUDA 实现。
+- 更新 `pyproject.toml`、`MANIFEST.in`、`scripts/verify_release.py` 与 CI wheel 校验流程，确保发布的 wheel 与源码包完整包含并校核所有内核源码文件。
+- 同步更新实现与构建文档以反映新的模块化目录结构；全部命令行参数、Python 接口、算法逻辑与实测性能与 v0.4.0 保持一致。
+
+[版本说明](RELEASE_v0.5.0.zh-CN.md) · [性能报告（v0.4.0）](BENCHMARKS_v0.4.0.zh-CN.md)
+
 ## [0.4.0] - 2026-12-01
 
 ### 改进
@@ -66,6 +77,7 @@
 
 [版本说明](RELEASE_v0.1.0.zh-CN.md) · [性能报告](BENCHMARKS.zh-CN.md)
 
+[0.5.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.5.0
 [0.4.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.4.0
 [0.3.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.3.0
 [0.2.0]: https://github.com/ayakacxy/cat-surface-gpu/releases/tag/v0.2.0

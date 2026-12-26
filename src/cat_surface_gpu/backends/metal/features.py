@@ -2,19 +2,8 @@
 
 from functools import lru_cache
 import numpy as np
+from cat_surface_gpu._kernels import load_kernel
 from .surf2sphere import _mlx
-
-_SOURCE = r"""
-uint i=thread_position_in_grid.x,n=uint(current_shape[0]),channels=uint(current_shape[1]);
-if(i>=n*channels)return;uint row=i/channels,channel=i%channels,slots=uint(neighbours_shape[1]);
-float center=current[i],change=0.0f;
-for(uint k=0;k<slots;++k){
- uint j=row*slots+k;float weight=weights[j];
- change+=(current[uint(neighbours[j])*channels+channel]-center)*weight;
-}
-// Incremental form preserves constant features exactly even over long diffusion runs.
-output[i]=center+change/denominator[row];
-"""
 
 
 @lru_cache(maxsize=1)
@@ -24,7 +13,7 @@ def _kernel():
         name="cat_feature_smooth_fp32",
         input_names=["current", "neighbours", "weights", "denominator"],
         output_names=["output"],
-        source=_SOURCE,
+        source=load_kernel(__package__, "features_smooth.metal"),
         compile_options={"math_mode": "safe"},
     )
 
@@ -129,13 +118,6 @@ def type5_depth_features(vertices, faces, fwhms, topology):
     return result
 
 
-_CSR = r"""
-uint i=thread_position_in_grid.x,n=uint(vector_shape[0]);if(i>=n)return;
-float value=0.0f;for(int k=offsets[i];k<offsets[i+1];++k)value+=entries[k]*vector[columns[k]];
-output[i]=value;
-"""
-
-
 @lru_cache(maxsize=1)
 def _csr_kernel():
     mx = _mlx()
@@ -143,7 +125,7 @@ def _csr_kernel():
         name="cat_depth_csr_fp32",
         input_names=["offsets", "columns", "entries", "vector"],
         output_names=["output"],
-        source=_CSR,
+        source=load_kernel(__package__, "features_csr.metal"),
         compile_options={"math_mode": "safe"},
     )
 

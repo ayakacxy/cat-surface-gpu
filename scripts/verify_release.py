@@ -30,7 +30,7 @@ def check_source(root: Path) -> None:
             ast.parse(path.read_text(encoding="utf-8"), filename=str(path))
 
 
-def check_wheel(path: Path, version: str) -> None:
+def check_wheel(path: Path, version: str, root: Path) -> None:
     """Verify that the wheel is a pure-Python distribution containing the license and both CLI entry points."""
     if not path.name.endswith("-py3-none-any.whl"):
         raise RuntimeError(f"Expected a pure Python wheel: {path.name}")
@@ -41,9 +41,27 @@ def check_wheel(path: Path, version: str) -> None:
                 raise RuntimeError(f"Unexpected compiled file: {name}")
             if not name.endswith("/") and archive.read(name).startswith(b"\x7fELF"):
                 raise RuntimeError(f"Unexpected ELF file: {name}")
-        for module in ("surf2sphere", "surfwarp", "dartel", "features", "cli"):
+        for module in (
+            "surf2sphere",
+            "surfwarp",
+            "dartel",
+            "features",
+            "cli",
+            "_kernels",
+            "backends/cuda/dartel",
+        ):
             if f"cat_surface_gpu/{module}.py" not in names:
                 raise RuntimeError(f"Missing module: {module}")
+        expected_kernels = {
+            path.relative_to(root / "src").as_posix()
+            for suffix in ("*.cuh", "*.cu", "*.metal")
+            for path in (root / "src" / "cat_surface_gpu").rglob(suffix)
+        }
+        missing_kernels = sorted(expected_kernels - names)
+        if missing_kernels:
+            raise RuntimeError(
+                f"Missing kernel source files in wheel: {missing_kernels}"
+            )
         for suffix in (
             ".dist-info/entry_points.txt",
             ".dist-info/licenses/LICENSE",
@@ -77,7 +95,7 @@ def main() -> int:
     version = tomllib.loads((root / "pyproject.toml").read_text())["project"]["version"]
     check_source(root)
     if args.wheel:
-        check_wheel(args.wheel, version)
+        check_wheel(args.wheel, version, root)
     print("Release verification passed")
     return 0
 

@@ -1,0 +1,13 @@
+int i=int(thread_position_in_grid.x),h=int(displacement_shape[1]),w=int(displacement_shape[2]),n=h*w;
+if(i>=n)return;Stencil s=stencil(displacement,i,n,w,h);
+float first=sample(gradient,s),second=sample(gradient+n,s);
+float a00=sample(hessian,s),a11=sample(hessian+n,s),a01=sample(hessian+2*n,s);
+float j11=jacobian[i],j21=jacobian[n+i],j12=jacobian[2*n+i],j22=jacobian[3*n+i];
+float det=j11*j22-j12*j21;
+out_gradient[i]=gradient[i]+det*(first*j11+second*j21);
+out_gradient[n+i]=gradient[n+i]+det*(first*j12+second*j22);
+float t1=a00*j11+a01*j21,t2=a01*j11+a11*j21,t3=a00*j12+a01*j22,t4=a01*j12+a11*j22;
+out_hessian[i]=hessian[i]+det*(t1*j11+t2*j21);
+out_hessian[n+i]=hessian[n+i]+det*(t3*j12+t4*j22);
+out_hessian[2*n+i]=hessian[2*n+i]+det*(t1*j12+t2*j22);
+compose_at(displacement,jacobian,out_displacement,out_jacobian,s,i,n,w,h);

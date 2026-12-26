@@ -1,6 +1,6 @@
 """Independent Python/CuPy backend implementing the official CAT-Surface algorithms."""
 
-__version__ = "0.4.0"
+__version__ = "0.5.0"
 
 from .parameters import Surf2SphereParameters, SurfWarpParameters
 from .dartel import (
